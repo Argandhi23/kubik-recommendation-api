@@ -1,0 +1,9 @@
+product_id,name,category,description_clean,material,color,pattern
+DEMO-001,Kemeja Flanel Kotak Hijau,kemeja flanel,Kemeja lengan panjang motif kotak untuk gaya kasual,katun flanel,hijau,kotak
+DEMO-002,Kemeja Flanel Kotak Biru,kemeja flanel,Kemeja lengan panjang motif kotak untuk gaya kasual,katun flanel,biru,kotak
+DEMO-003,Kemeja Flanel Kotak Cokelat,kemeja flanel,Kemeja motif kotak dengan saku dada,katun flanel,cokelat,kotak
+DEMO-004,Kemeja Flanel Polos Abu,kemeja flanel,Kemeja lengan panjang dengan saku dada,katun flanel,abu,polos
+DEMO-005,Kemeja Stripe Putih,kemeja stripe,Kemeja lengan panjang motif garis tipis,katun,putih,garis
+DEMO-006,Kaos Kasual Putih,kaos,Kaos lengan pendek untuk kegiatan kasual,katun,putih,polos
+DEMO-007,Jaket Denim Biru,jaket,Jaket denim berkancing,denim,biru,polos
+DEMO-008,Topi Anyam Natural,aksesori,Topi anyaman berbentuk bundar,rotan,natural,anyam
