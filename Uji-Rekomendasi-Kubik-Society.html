@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Uji Rekomendasi · Kubik Society</title>
+<style>
+:root { color-scheme: light; font-family: "DM Sans", Arial, sans-serif; color: #252721; background: #f5f3ed; }
+* { box-sizing: border-box; }
+body { margin: 0; }
+main { max-width: 760px; margin: 0 auto; padding: clamp(24px, 6vw, 72px) 20px; }
+h1 { font-size: clamp(2rem, 6vw, 3.3rem); margin: 0 0 12px; letter-spacing: -.05em; }
+p { line-height: 1.55; }
+header p { color: #535749; margin: 0 0 28px; }
+section { border: 1px solid #d9d9cd; border-radius: 14px; background: #fffefa; padding: 20px; margin: 16px 0; }
+label { display: block; font-weight: bold; margin-bottom: 8px; }
+select { width: 100%; min-height: 44px; border: 1px solid #747865; padding: 8px; border-radius: 7px; font: inherit; }
+h2 { font-size: 1.27rem; margin: 0 0 10px; }
+ol { margin: 0; padding-left: 23px; }
+li { line-height: 1.45; padding: 8px 0; }
+#status { margin: 12px 0 0; color: #535749; }
+[hidden] { display: none; }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <h1>Uji Rekomendasi Produk</h1>
+    <p>Kubik Society · Hasil mesin rekomendasi Python pada katalog Shopee. Halaman uji ini berjalan offline.</p>
+  </header>
+  <section>
+    <label for="product">Pilih produk</label>
+    <select id="product"></select>
+    <p id="status" role="status"></p>
+  </section>
+  <section id="related" aria-labelledby="related-title" hidden>
+    <h2 id="related-title">Produk Serupa</h2>
+    <ol id="recommendations"></ol>
+  </section>
+</main>
+<script id="catalog" type="application/json">{"52317562154": {"name": "Kubik Society Flanel Jaket - Combination Leather Flanel Jacket Wood Cream and Black", "type": "jaket", "recommendations": []}, "48918668892": {"name": "Kubik Society Flanel Veterano - Kemeja Flanel Veterano Leomord", "type": "kemeja flanel", "recommendations": ["48068592738", "56364921761", "45818909422", "51863626904", "57468266613"]}, "45818909422": {"name": "Kubik Society Flanel Veterano - Kemeja Flanel Veterano Bline Green", "type": "kemeja flanel", "recommendations": ["48918668892", "48068592738", "56364921761", "51863626904", "57468266613"]}, "24367121602": {"name": "Kubik Society Flanel Veterano - Worldwide Veterano Abstrak Black White", "type": "kemeja flanel", "recommendations": ["49206407109", "48068592738", "48918668892", "51863626904", "56364921761"]}, "57868686227": {"name": "Kubik Society - Paperbag Kubik Society Besar & Kecil", "type": "tas kertas", "recommendations": []}, "27674549570": {"name": "Kubik Society Flanel Boxy - Kemeja Flanel Boxy White", "type": "kemeja flanel", "recommendations": ["49206407109", "48918668892", "48068592738", "56364921761", "45818909422"]}, "48068592738": {"name": "Kubik Society Flanel Veterano - Kemeja Flanel Veterano Black Line", "type": "kemeja flanel", "recommendations": ["48918668892", "51863626904", "56364921761", "45818909422", "57468266613"]}, "55068568156": {"name": "Kubik Society Book - Mulai Bisnis Dari Sekarang: 9 Langkah Menuju Sukses di Usia Muda", "type": "buku", "recommendations": []}, "29041281204": {"name": "Kubik Society Longshirt Stripe - Kemeja Stripe Salur Pink", "type": "kemeja stripe", "recommendations": ["43056773899"]}, "57468266613": {"name": "Kubik Society Flanel Veterano - Kemeja Flanel Veterano Rouge Double Pocket", "type": "kemeja flanel", "recommendations": ["48918668892", "48068592738", "56364921761", "45818909422", "51863626904"]}, "56364921761": {"name": "Kubik Society Flanel Veterano - Kemeja Flanel Vetrano Noir Halus Grade A", "type": "kemeja flanel", "recommendations": ["45014939682", "48918668892", "51863626904", "48068592738", "45818909422"]}, "27313228417": {"name": "Kubik Society Fleece Shortpants - Celana Pendek Fleece Halus", "type": "celana pendek", "recommendations": []}, "42722151142": {"name": "Kubik Society Carabiner - Gantungan Kunci Keychain Blue", "type": "gantungan kunci", "recommendations": ["43920582621"]}, "43920582621": {"name": "Kubik Society Carabiner - Gantungan Kunci Keychain Silver Dark", "type": "gantungan kunci", "recommendations": ["42722151142"]}, "23164485853": {"name": "Kubik Society Kacamata Leopard Series - Kacamata Retro Kekinian Fashion Pria/Wanita Sunglasses Vintage Anti UV400 Bingkai Kecil", "type": "kacamata", "recommendations": ["28984222321", "17197136243"]}, "17197136243": {"name": "Kubik Society Kacamata Hitam - Kacamata Retro Kekinian Fashion Pria/Wanita Sunglasses Vintage Anti UV400 Bingkai Kecil", "type": "kacamata", "recommendations": ["28984222321", "23164485853"]}, "49206407109": {"name": "Kubik Society Flanel Veterano - Rumble Flanel Tebal Black and White", "type": "kemeja flanel", "recommendations": ["51863626904", "48068592738", "48918668892", "24367121602", "27674549570"]}, "2933796476": {"name": "Kubik Society Reguler Tshirt 20s Cotton material - Chaos Black Tshirt kaos pria wanita clothing distro", "type": "kaos", "recommendations": ["8324494837", "22749367103", "14177020362", "23774850925", "28753821436"]}, "22749367103": {"name": "Kubik Society Reguler Tshirt 20s Cotton Material - Goat Black Tshirt kaos pria wanita clothing distro", "type": "kaos", "recommendations": ["8324494837", "2933796476", "14177020362", "23774850925", "28753821436"]}, "23774850925": {"name": "Kubik Society Reguler Tshirt 20s Cotton Material - Never Enough Black Tshirt kaos pria wanita clothing distro", "type": "kaos", "recommendations": ["8324494837", "22749367103", "2933796476", "14177020362", "28753821436"]}, "14177020362": {"name": "Kubik Society Reguler Tshirt 20s Cotton Material - Dreamer Black Tshirt Plastisol Ink kaos pria wanita clothing distro", "type": "kaos", "recommendations": ["8324494837", "22749367103", "2933796476", "23774850925", "28753821436"]}, "43056773899": {"name": "Kubik Society Longshirt Stripe - Kemeja Stripe Salur Green", "type": "kemeja stripe", "recommendations": ["29041281204"]}, "51863626904": {"name": "Kubik Society Flanel Veterano - Kemeja Flanel Veterano Flamingo Tebal Halus Black", "type": "kemeja flanel", "recommendations": ["48068592738", "56364921761", "48918668892", "49206407109", "45014939682"]}, "45014939682": {"name": "Kubik Society Flanel Veterano - Kemeja Flanel Veterano Shadow Plaid Halus Tebal Grade A", "type": "kemeja flanel", "recommendations": ["56364921761", "51863626904", "48918668892", "48068592738", "45818909422"]}, "29757720508": {"name": "Kubik Society x Behalf Studio - Heavyweight Cotton Japan 20s Aloevera Anti Bau dan Anti Bakteri", "type": "kaos", "recommendations": ["8324494837", "22749367103", "2933796476", "23774850925", "14177020362"]}, "25959038484": {"name": "Kubik Society Flanel - Key Flanel Shirt White Kubik Society", "type": "kemeja flanel", "recommendations": ["49206407109", "27674549570", "48918668892", "48068592738", "56364921761"]}, "28984222321": {"name": "Kubik Society Kacamata Blue Glass Series - Kacamata Retro Kekinian Fashion Pria/Wanita Sunglasses Vintage Anti UV400 Bingkai Kecil", "type": "kacamata", "recommendations": ["23164485853", "17197136243"]}, "8324494837": {"name": "Kubik Society Reguler Tshirt 20s Cotton Material - NoPlace Black Tshirt kaos pria wanita clothing distro", "type": "kaos", "recommendations": ["22749367103", "2933796476", "14177020362", "23774850925", "28753821436"]}, "18255673277": {"name": "Kubik Society Topi - Cap Broken Heart Blue", "type": "topi", "recommendations": ["21155669458"]}, "21155669458": {"name": "Kubik Society Topi - Cap Broken Heart Black", "type": "topi", "recommendations": ["18255673277"]}, "28753821436": {"name": "Kubik Society Reguler Tshirt 24s Cotton Material - Destroy Blue Benhur", "type": "kaos", "recommendations": ["8324494837", "22749367103", "2933796476", "23774850925", "14177020362"]}}</script>
+<script>
+const products = JSON.parse(document.getElementById("catalog").textContent);
+const select = document.getElementById("product");
+const related = document.getElementById("related");
+const list = document.getElementById("recommendations");
+const status = document.getElementById("status");
+
+const examples = [
+  ["45014939682", "Kemeja Flanel Shadow Plaid"],
+  ["29041281204", "Kemeja Stripe Salur Pink"],
+  ["52317562154", "Jaket Flanel Wood"]
+].filter(([id]) => Object.hasOwn(products, id));
+const pinned = new Set(examples.map(([id]) => id));
+for (const [id, label] of examples) {
+  select.append(new Option(label, id));
+}
+const rest = Object.entries(products)
+  .filter(([id]) => !pinned.has(id))
+  .sort(([, a], [, b]) => a.name.localeCompare(b.name, "id"));
+for (const [id, product] of rest) {
+  select.append(new Option(product.name, id));
+}
+
+function showRecommendations() {
+  const product = products[select.value];
+  const ids = product.recommendations;
+  list.replaceChildren(...ids.map(id => {
+    const item = document.createElement("li");
+    item.textContent = products[id].name;
+    return item;
+  }));
+  related.hidden = ids.length === 0;
+  status.textContent = ids.length
+    ? product.type + " · " + ids.length + " saran"
+    : product.type + " · Belum ada produk sejenis yang cocok";
+}
+select.addEventListener("change", showRecommendations);
+showRecommendations();
+</script>
+</body>
+</html>

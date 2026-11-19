@@ -1,7 +1,9 @@
 import argparse
+from collections import Counter
 import csv
 import json
 from pathlib import Path
+import re
 
 from sklearn.feature_extraction.text import TfidfVectorizer
 from sklearn.metrics.pairwise import cosine_similarity
@@ -10,7 +12,29 @@ from sklearn.metrics.pairwise import cosine_similarity
 CONFIGURATIONS = {"unigram": (1, 1), "unigram-bigram": (1, 2)}
 REQUIRED_COLUMNS = ("product_id", "name", "category")
 TEXT_COLUMNS = ("name", "category", "description_clean", "material", "color", "pattern")
+STOPWORDS = frozenset({
+    "dan", "yang", "di", "ke", "dari", "untuk", "dengan", "ini", "itu", "pada",
+    "atau", "tidak", "kamu", "akan", "ada", "bisa", "sudah", "telah", "adalah",
+    "oleh", "juga", "sebagai", "agar", "serta", "dalam", "secara", "bukan",
+    "namun", "hanya", "hingga", "saat", "setiap", "para", "tersebut", "lain",
+    "the", "and", "of", "in", "for", "with", "to", "a", "an",
+})
+TOKEN_NORMALIZATION = {
+    "vetrano": "veterano",
+    "flannel": "flanel",
+    "hearthbreak": "heartbreak",
+    "shoping": "shopping",
+    "stylis": "stylish",
+    "tshirt": "kaos",
+}
 ROOT = Path(__file__).resolve().parent
+
+
+def preprocess_text(text):
+    tokens = re.sub(r"[^a-z0-9]+", " ", (text or "").casefold()).split()
+    normalized = [TOKEN_NORMALIZATION.get(token, token) for token in tokens]
+    filtered = [token for token in normalized if token not in STOPWORDS]
+    return " ".join(filtered or normalized)
 
 
 def load_catalog(path):
@@ -37,13 +61,19 @@ def load_catalog(path):
         return catalog
 
 
+def product_type_of(row):
+    return (row.get("product_type") or row["category"]).casefold()
+
+
 class Recommender:
     def __init__(self, catalog, configuration, holdout=()):
         self.ids = [row["product_id"] for row in catalog]
         self.index = {key: offset for offset, key in enumerate(self.ids)}
-        self.product_types = [(row.get("product_type") or row["category"]).casefold()
-                              for row in catalog]
-        documents = [" ".join(row[column] for column in TEXT_COLUMNS) for row in catalog]
+        self.product_types = [product_type_of(row) for row in catalog]
+        documents = [
+            preprocess_text(" ".join(row[column] for column in TEXT_COLUMNS))
+            for row in catalog
+        ]
         training_documents = [doc for key, doc in zip(self.ids, documents) if key not in holdout]
         if not training_documents:
             raise ValueError("Evaluation requires at least one catalog row outside the holdout")
@@ -81,19 +111,53 @@ def load_labels(path, catalog):
 
 
 def evaluate(catalog, labels):
-    candidate_count = len(catalog) - 1
-    eligible = labels if candidate_count >= 5 else {}
-    excluded = {} if eligible else {query: candidate_count for query in labels}
-    scores = dict.fromkeys(CONFIGURATIONS)
+    type_by_id = {row["product_id"]: product_type_of(row) for row in catalog}
+    type_counts = Counter(type_by_id.values())
 
-    if eligible:
+    eligible = {}
+    excluded = {}
+    for query, relevant in labels.items():
+        same_type_candidates = type_counts[type_by_id[query]] - 1
+        if same_type_candidates >= 5:
+            eligible[query] = relevant
+        else:
+            excluded[query] = same_type_candidates
+
+    scores = dict.fromkeys(CONFIGURATIONS)
+    per_query_scores = {configuration: {} for configuration in CONFIGURATIONS}
+    excluded_details = {
+        query: {
+            "candidate_count": count,
+            "relevant_count": len(labels[query]),
+            "matched": {},
+        }
+        for query, count in excluded.items()
+    }
+
+    can_fit = len(catalog) > len(labels)
+    if eligible or can_fit:
         for configuration in CONFIGURATIONS:
             engine = Recommender(catalog, configuration, holdout=set(labels))
-            per_query = [len(relevant.intersection(engine.recommend(query, 5))) / 5
-                         for query, relevant in eligible.items()]
-            scores[configuration] = sum(per_query) / len(per_query)
+            if eligible:
+                for query, relevant in eligible.items():
+                    per_query_scores[configuration][query] = (
+                        len(relevant.intersection(engine.recommend(query, 5))) / 5
+                    )
+                scores[configuration] = (
+                    sum(per_query_scores[configuration].values()) / len(eligible)
+                )
+            for query in excluded:
+                excluded_details[query]["matched"][configuration] = len(
+                    labels[query].intersection(engine.recommend(query, 5))
+                )
 
-    return {"query_count": len(eligible), "excluded_queries": excluded, "precision_at_5": scores}
+    return {
+        "query_count": len(eligible),
+        "precision_at_5": scores,
+        "per_query_precision_at_5": per_query_scores,
+        "excluded_queries": excluded,
+        "excluded_details": excluded_details,
+    }
 
 
 if __name__ == "__main__":
