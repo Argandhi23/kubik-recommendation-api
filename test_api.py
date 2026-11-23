@@ -23,7 +23,7 @@ class ApiTests(unittest.TestCase):
 
         params = {param["name"]: param for param in rec_op["parameters"]}
         self.assertIn("examples", params["product_id"])
-        self.assertGreaterEqual(len(params["product_id"]["examples"]), 3)
+        self.assertGreaterEqual(len(params["product_id"]["examples"]), 4)
         self.assertTrue(params["limit"].get("description"))
 
         not_found = rec_op["responses"]["404"]
@@ -36,29 +36,42 @@ class ApiTests(unittest.TestCase):
         response_schema = schema["components"]["schemas"]["RecommendationResponse"]
         self.assertTrue(response_schema.get("examples"))
 
-    def test_endpoints_serve_shopee_catalog_and_handle_missing_product(self):
+    def test_endpoints_serve_ds_master_catalog_with_internal_ids(self):
         async def run_checks():
-            catalog_path = str(ROOT / "catalog.shopee.csv")
-            with patch.dict(os.environ, {"CATALOG_CSV": catalog_path, "RECOMMENDER_CONFIG": "unigram"}):
+            catalog_path = str(ROOT / "kubik_society_catalog.csv")
+            with patch.dict(
+                os.environ,
+                {"CATALOG_CSV": catalog_path, "RECOMMENDER_CONFIG": "unigram-bigram-tuned"},
+            ):
                 async with lifespan(app):
                     self.assertEqual(health(), {"status": "ok"})
                     request = SimpleNamespace(app=app)
 
-                    five = recommendations("45014939682", request, limit=5)
-                    self.assertEqual(five.product_id, "45014939682")
-                    self.assertEqual(len(five.recommendations), 5)
-                    self.assertNotIn("45014939682", five.recommendations)
+                    jackets = recommendations("M0001", request, limit=5)
+                    self.assertEqual(jackets.product_id, "M0001")
+                    self.assertEqual(len(jackets.recommendations), 5)
+                    self.assertNotIn("M0001", jackets.recommendations)
 
-                    one = recommendations("29041281204", request, limit=5)
-                    self.assertEqual(one.recommendations, ["43056773899"])
+                    perfumes = recommendations("M0059", request, limit=5)
+                    self.assertEqual(set(perfumes.recommendations), {"M0086", "M0090", "M0110"})
 
-                    empty = recommendations("52317562154", request, limit=5)
-                    self.assertEqual(empty.recommendations, [])
+                    book = recommendations("M0008", request, limit=5)
+                    self.assertEqual(book.recommendations, [])
 
                     with self.assertRaises(HTTPException) as ctx:
                         recommendations("UNKNOWN", request, limit=5)
                     self.assertEqual(ctx.exception.status_code, 404)
                     self.assertEqual(ctx.exception.detail, "PRODUCT_NOT_FOUND")
+
+        asyncio.run(run_checks())
+
+    def test_removed_legacy_shopee_env_falls_back_to_ds_catalog(self):
+        async def run_checks():
+            with patch.dict(os.environ, {"CATALOG_CSV": "catalog.shopee.csv"}):
+                async with lifespan(app):
+                    request = SimpleNamespace(app=app)
+                    result = recommendations("M0024", request, limit=5)
+                    self.assertEqual(len(result.recommendations), 5)
 
         asyncio.run(run_checks())
 

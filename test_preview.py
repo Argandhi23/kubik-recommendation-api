@@ -5,15 +5,13 @@ from recommender import ROOT, load_catalog
 
 
 class PreviewTests(unittest.TestCase):
-    def test_preview_uses_shopee_results_for_every_product(self):
-        catalog = load_catalog(ROOT / "catalog.shopee.csv")
+    def test_preview_uses_ds_master_catalog_for_all_121_products(self):
+        catalog = load_catalog(ROOT / "kubik_society_catalog.csv")
         products = build_payload(catalog)
-        self.assertEqual(len(products), 31)
-        cases = {"52317562154": 0, "29041281204": 1, "45014939682": 5}
-        for product_id, count in cases.items():
-            with self.subTest(product_id=product_id):
-                self.assertEqual(len(products[product_id]["recommendations"]), count)
-        self.assertEqual(products["29041281204"]["recommendations"], ["43056773899"])
+        self.assertEqual(len(products), 121)
+        self.assertEqual(len(products["M0001"]["recommendations"]), 5)
+        self.assertEqual(len(products["M0059"]["recommendations"]), 3)
+        self.assertEqual(products["M0008"]["recommendations"], [])
         for product_id, product in products.items():
             for related in product["recommendations"]:
                 self.assertNotEqual(related, product_id)
@@ -27,4 +25,3 @@ class PreviewTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
-

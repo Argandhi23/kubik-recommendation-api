@@ -2,7 +2,16 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 import unittest
 
-from recommender import CONFIGURATIONS, Recommender, evaluate, load_catalog, load_labels, preprocess_text
+from recommender import (
+    CONFIGURATIONS,
+    Recommender,
+    analyze_catalog,
+    evaluate,
+    load_catalog,
+    load_labels,
+    preprocess_text,
+    strip_boilerplate,
+)
 
 ROOT = Path(__file__).resolve().parent
 QUERY = "DEMO-001"
@@ -107,24 +116,6 @@ class RecommenderTests(unittest.TestCase):
         self.assertEqual(results["excluded_queries"], {QUERY: 3})
         self.assertTrue(all(score is None for score in results["precision_at_5"].values()))
 
-    def test_evaluate_shopee_catalog_separates_small_product_types(self):
-        shopee_catalog = load_catalog(ROOT / "catalog.shopee.csv")
-        shopee_labels = load_labels(ROOT / "relevance.shopee.pilot.json", shopee_catalog)
-        results = evaluate(shopee_catalog, shopee_labels)
-        self.assertEqual(results["query_count"], 2)
-        self.assertEqual(
-            results["excluded_queries"],
-            {
-                "29041281204": 1,
-                "52317562154": 0,
-                "42722151142": 1,
-                "17197136243": 2,
-                "18255673277": 1,
-            },
-        )
-        self.assertAlmostEqual(results["precision_at_5"]["unigram"], 0.9)
-        self.assertAlmostEqual(results["precision_at_5"]["unigram-bigram"], 0.9)
-
     def test_demo_labels_never_use_query_as_relevant_result(self):
         labels = load_labels(ROOT / "relevance.demo.json", self.catalog)
         self.assertEqual(len(labels), 2)
@@ -162,6 +153,104 @@ class RecommenderTests(unittest.TestCase):
         ]
         engine = Recommender(catalog, "unigram")
         self.assertEqual(engine.recommend("A", 5), ["B"])
+
+    def test_strip_boilerplate_removes_store_notes_and_keeps_product_specs(self):
+        raw = (
+            "Welcome to Clothing Company\n"
+            "Material : Cotton Flanel Combination Leather\n"
+            "Button : Iron Button\n"
+            "Zipper : YKK\n"
+            "Catatan\n"
+            "- Jika terdapat kesalahan dapat dilakukan return barang.\n"
+            "- Produk kami BERGARANSI 100%\n"
+            "- HARAP MEMBUAT VIDEO UNBOXING\n"
+            "Sekian guys terimakasih dan jangan lupa order yaaa."
+        )
+        cleaned = strip_boilerplate(raw)
+        self.assertIn("Cotton Flanel Combination Leather", cleaned)
+        self.assertIn("Iron Button", cleaned)
+        self.assertNotIn("Welcome", cleaned)
+        self.assertNotIn("UNBOXING", cleaned)
+        self.assertNotIn("BERGARANSI", cleaned)
+
+        pure_boilerplate = (
+            "Welcome to Clothing Company\n"
+            "SIZE EURO (LUAR NEGERI) HARAP DOWNSIZE BILA SERING MEMAKAI FLANEL LOKAL\n"
+            "Catatan\n- HARAP MEMBUAT VIDEO UNBOXING\nSekian guys terimakasih"
+        )
+        self.assertEqual(strip_boilerplate(pure_boilerplate), "")
+
+    def test_load_catalog_supports_ds_master_csv_and_refines_lainnya(self):
+        ds_catalog = load_catalog(ROOT / "kubik_society_catalog.csv")
+        self.assertEqual(len(ds_catalog), 121)
+        by_id = {row["product_id"]: row for row in ds_catalog}
+
+        self.assertEqual(by_id["M0002"]["description_clean"], "")
+        self.assertIn("Cotton Flanel Combination Leather", by_id["M0001"]["description_clean"])
+        self.assertNotIn("UNBOXING", by_id["M0001"]["description_clean"])
+
+        self.assertEqual(by_id["M0001"]["product_type"], "jaket")
+        self.assertEqual(by_id["M0059"]["product_type"], "parfum")
+        self.assertEqual(by_id["M0102"]["product_type"], "hoodie")
+        self.assertEqual(by_id["M0099"]["product_type"], "topi")
+        self.assertEqual(by_id["M0067"]["product_type"], "tas")
+        self.assertEqual(by_id["M0094"]["product_type"], "knitwear")
+        self.assertEqual(by_id["M0084"]["product_type"], "t-shirt")
+
+    def test_recommender_on_ds_catalog_keeps_same_type_and_matches_bilingual_colors(self):
+        ds_catalog = load_catalog(ROOT / "kubik_society_catalog.csv")
+        by_id = {row["product_id"]: row for row in ds_catalog}
+        engine = Recommender(ds_catalog, "unigram-tuned")
+
+        jackets = engine.recommend("M0001", 5)
+        self.assertEqual(len(jackets), 5)
+        self.assertTrue(all(by_id[item]["product_type"] == "jaket" for item in jackets))
+
+        perfumes = engine.recommend("M0059", 5)
+        self.assertEqual(set(perfumes), {"M0086", "M0090", "M0110"})
+
+        self.assertEqual(engine.recommend("M0008", 5), [])
+
+        hand_eyes = engine.recommend("M0084", 5)
+        self.assertIn("M0085", hand_eyes[:2])
+
+        stripe_green = engine.recommend("M0022", 5)
+        self.assertIn("M0037", stripe_green[:3])
+
+    def test_analyze_catalog_reports_class_distribution_and_description_coverage(self):
+        ds_catalog = load_catalog(ROOT / "kubik_society_catalog.csv")
+        stats = analyze_catalog(ds_catalog)
+        self.assertEqual(stats["total_products"], 121)
+        self.assertIn("kemeja flanel", stats["eligible_types"])
+        self.assertIn("jaket", stats["eligible_types"])
+        self.assertIn("buku", stats["small_types"])
+        self.assertGreater(stats["imbalance_ratio"], 10)
+        self.assertGreater(stats["clean_description_empty"], 90)
+        self.assertEqual(
+            stats["clean_description_filled"] + stats["clean_description_empty"],
+            121,
+        )
+
+    def test_tuned_configurations_are_available_in_configurations(self):
+        self.assertIn("unigram", CONFIGURATIONS)
+        self.assertIn("unigram-bigram", CONFIGURATIONS)
+        self.assertIn("unigram-tuned", CONFIGURATIONS)
+        self.assertIn("unigram-bigram-tuned", CONFIGURATIONS)
+
+    def test_evaluate_ds_pilot_reports_precision_at_5_and_precision_at_3(self):
+        ds_catalog = load_catalog(ROOT / "kubik_society_catalog.csv")
+        ds_labels = load_labels(ROOT / "relevance.ds.pilot.json", ds_catalog)
+        results = evaluate(ds_catalog, ds_labels)
+        self.assertEqual(results["query_count"], 10)
+        self.assertEqual(set(results["excluded_queries"]), {"M0059", "M0016", "M0102", "M0008"})
+        self.assertGreater(
+            results["precision_at_5"]["unigram-bigram-tuned"],
+            results["precision_at_5"]["unigram"],
+        )
+        self.assertGreater(
+            results["precision_at_3"]["unigram-bigram-tuned"],
+            results["precision_at_3"]["unigram-bigram"],
+        )
 
 
 if __name__ == "__main__":

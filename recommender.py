@@ -9,8 +9,19 @@ from sklearn.feature_extraction.text import TfidfVectorizer
 from sklearn.metrics.pairwise import cosine_similarity
 
 
-CONFIGURATIONS = {"unigram": (1, 1), "unigram-bigram": (1, 2)}
+CONFIGURATIONS = {
+    "unigram": {"ngram_range": (1, 1), "sublinear_tf": False, "name_weight": 1},
+    "unigram-bigram": {"ngram_range": (1, 2), "sublinear_tf": False, "name_weight": 1},
+    "unigram-tuned": {"ngram_range": (1, 1), "sublinear_tf": True, "name_weight": 2},
+    "unigram-bigram-tuned": {"ngram_range": (1, 2), "sublinear_tf": True, "name_weight": 2},
+}
 REQUIRED_COLUMNS = ("product_id", "name", "category")
+DS_NAME_COLUMNS = (
+    "product_name_raw",
+    "product_name_shopee",
+    "product_name_tiktok",
+    "produk_name_tiktok",
+)
 TEXT_COLUMNS = ("name", "category", "description_clean", "material", "color", "pattern")
 STOPWORDS = frozenset({
     "dan", "yang", "di", "ke", "dari", "untuk", "dengan", "ini", "itu", "pada",
@@ -21,36 +32,176 @@ STOPWORDS = frozenset({
 })
 TOKEN_NORMALIZATION = {
     "vetrano": "veterano",
+    "vete": "veterano",
+    "worlwide": "worldwide",
     "flannel": "flanel",
+    "jacket": "jaket",
+    "workjaket": "workjacket",
+    "tshirt": "kaos",
+    "tees": "kaos",
     "hearthbreak": "heartbreak",
     "shoping": "shopping",
     "stylis": "stylish",
-    "tshirt": "kaos",
+    "parfume": "parfum",
+    "accesories": "aksesoris",
+    "salur": "stripe",
+    "garis": "stripe",
+    "black": "hitam",
+    "white": "putih",
+    "green": "hijau",
+    "blue": "biru",
+    "grey": "abu",
+    "gray": "abu",
+    "red": "merah",
+    "brown": "cokelat",
+    "yellow": "kuning",
+    "cream": "krem",
+    "orange": "oranye",
 }
+BOILERPLATE_CUTOFF_PATTERNS = (
+    re.compile(r"(?is)\bcatatan\b.*"),
+    re.compile(r"(?is)\bproduk\s+original\b.*"),
+    re.compile(r"(?is)\bsekian\s+guys\b.*"),
+    re.compile(r"(?is)\bhappy\s+shop+ing\b.*"),
+    re.compile(r"(?is)\bnote\s*:\s*warna\s+pada\s+foto\b.*"),
+)
+BOILERPLATE_LINE_PATTERNS = (
+    re.compile(r"(?im)^\s*welcome\s+to\b.*$"),
+    re.compile(r"(?im)^\s*baca\s+deskripsi\s+sebelum\s+order.*$"),
+    re.compile(r"(?im)^\s*size\s+euro\b.*$"),
+    re.compile(r"(?im)^\s*berat\s+badan\s+model\b.*$"),
+    re.compile(r"(?im)^\s*tinggi\s+badan\s+model\b.*$"),
+    re.compile(r"(?im)^\s*size\s+[smlx]+\s*$"),
+    re.compile(r"(?im)^\s*size\s+chart\s*:.*$"),
+    re.compile(r"(?im)^\s*(?:s|m|l|xl|xxl)\s*\(\s*\d+.*$"),
+    re.compile(r"(?im)^\s*(?:lingkar\s+dada|panjang\s+baju|panjang\s+kebawah)\b.*$"),
+    re.compile(r"(?im)^\s*khusus\s+untuk\s+pembelian\b.*$"),
+    re.compile(r"(?im)^\s*[-*]?\s*free\s+stiker\b.*$"),
+    re.compile(r"(?im)^\s*(?:spesifikasi|keunggulan)\s*:?\s*$"),
+    re.compile(r"(?i)-\s*packing\s+bubblewrap.*"),
+    re.compile(r"(?i)\bsticker\s+jolife\b"),
+)
+BRAND_NOISE_PATTERNS = (
+    re.compile(r"(?i)\bkubik\s*soc?iety\b"),
+    re.compile(r"(?i)\bkubikscty\b"),
+    re.compile(r"(?i)\bkaos\s+pria\s+wanita\s+clothing\s+distro\b"),
+)
+SIZE_TOKENS = frozenset({"xs", "s", "m", "l", "xl", "xxl", "xxxl", "all size"})
 ROOT = Path(__file__).resolve().parent
 
 
+def strip_boilerplate(text):
+    cleaned = str(text or "")
+    for pattern in BOILERPLATE_CUTOFF_PATTERNS:
+        cleaned = pattern.sub("", cleaned)
+    for pattern in BOILERPLATE_LINE_PATTERNS:
+        cleaned = pattern.sub("", cleaned)
+    return " ".join(cleaned.split())
+
+
+def refine_product_type(category, name):
+    base = " ".join((category or "").split()).casefold()
+    if base and base != "lainnya":
+        return base
+
+    text = " ".join((name or "").split()).casefold()
+    if "parfum" in text:
+        return "parfum"
+    if "hoodie" in text:
+        return "hoodie"
+    if any(word in text for word in ("beanie", "cap ", "topi")):
+        return "topi"
+    if any(word in text for word in ("slingbag", "shoulder bag", "tas", "bag")):
+        return "tas"
+    if any(word in text for word in ("cardigan", "knitwear")):
+        return "knitwear"
+    if any(word in text for word in ("pin button", "accesories", "aksesoris")):
+        return "aksesoris"
+    if any(word in text for word in ("new article", "tshirt", "t-shirt", "tees", "kaos")):
+        return "t-shirt"
+    return base or "lainnya"
+
+
 def preprocess_text(text):
-    tokens = re.sub(r"[^a-z0-9]+", " ", (text or "").casefold()).split()
+    cleaned = str(text or "")
+    for pattern in BRAND_NOISE_PATTERNS:
+        cleaned = pattern.sub(" ", cleaned)
+    tokens = re.sub(r"[^a-z0-9]+", " ", cleaned.casefold()).split()
     normalized = [TOKEN_NORMALIZATION.get(token, token) for token in tokens]
     filtered = [token for token in normalized if token not in STOPWORDS]
     return " ".join(filtered or normalized)
 
 
+def _extract_variation_color(raw):
+    variation_name = " ".join((raw.get("variation_name") or "").split()).casefold()
+    if variation_name not in ("warna", "color", "motif"):
+        return ""
+    options = []
+    for index in range(1, 6):
+        option = " ".join((raw.get(f"variation_option_{index}") or "").split())
+        if option and option.casefold() not in SIZE_TOKENS:
+            options.append(option)
+    return " ".join(options)
+
+
 def load_catalog(path):
     with path.open(encoding="utf-8-sig", newline="") as stream:
         reader = csv.DictReader(stream)
-        if not set(REQUIRED_COLUMNS).issubset(reader.fieldnames or []):
-            raise ValueError("CSV requires product_id, name, and category columns")
+        fieldnames = set(reader.fieldnames or [])
+        is_ds_schema = (
+            "product_id_internal" in fieldnames
+            and "category" in fieldnames
+            and any(col in fieldnames for col in DS_NAME_COLUMNS)
+        )
+        is_simple_schema = set(REQUIRED_COLUMNS).issubset(fieldnames)
+        if not is_ds_schema and not is_simple_schema:
+            raise ValueError(
+                "CSV requires product_id/name/category or DS columns "
+                "(product_id_internal, product_name_raw, category)"
+            )
 
         catalog = []
         seen = set()
         for line_number, raw in enumerate(reader, start=2):
-            if None in raw or any(raw[column] is None for column in REQUIRED_COLUMNS):
+            if None in raw:
                 raise ValueError(f"Invalid CSV row at line {line_number}")
-            row = {column: " ".join((raw.get(column) or "").split())
-                   for column in ("product_id", *TEXT_COLUMNS, "product_type")}
-            identifier = row["product_id"] = raw["product_id"].strip()
+
+            if is_ds_schema:
+                identifier = (raw.get("product_id_internal") or "").strip()
+                name = ""
+                for col in DS_NAME_COLUMNS:
+                    candidate = " ".join((raw.get(col) or "").split())
+                    if candidate:
+                        name = candidate
+                        break
+                category = " ".join((raw.get("category") or "").split())
+                description_clean = strip_boilerplate(
+                    raw.get("description_clean") or raw.get("description") or ""
+                )
+                row = {
+                    "product_id": identifier,
+                    "name": name,
+                    "category": category,
+                    "description_clean": description_clean,
+                    "material": " ".join((raw.get("material") or "").split()),
+                    "color": " ".join((raw.get("color") or _extract_variation_color(raw)).split()),
+                    "pattern": " ".join((raw.get("pattern") or "").split()),
+                    "product_type": (
+                        " ".join((raw.get("product_type") or "").split()).casefold()
+                        or refine_product_type(category, name)
+                    ),
+                }
+            else:
+                if any(raw[column] is None for column in REQUIRED_COLUMNS):
+                    raise ValueError(f"Invalid CSV row at line {line_number}")
+                row = {
+                    column: " ".join((raw.get(column) or "").split())
+                    for column in ("product_id", *TEXT_COLUMNS, "product_type")
+                }
+                identifier = row["product_id"] = raw["product_id"].strip()
+                if row["description_clean"]:
+                    row["description_clean"] = strip_boilerplate(row["description_clean"])
+
             if not all(row[column] for column in REQUIRED_COLUMNS) or identifier in seen:
                 raise ValueError(f"Missing required value or duplicate ID at line {line_number}")
             seen.add(identifier)
@@ -65,20 +216,51 @@ def product_type_of(row):
     return (row.get("product_type") or row["category"]).casefold()
 
 
+def analyze_catalog(catalog):
+    counts = Counter(product_type_of(row) for row in catalog)
+    ordered = dict(counts.most_common())
+    eligible_types = {ptype: count for ptype, count in ordered.items() if count >= 6}
+    small_types = {ptype: count for ptype, count in ordered.items() if count < 6}
+    max_count = max(counts.values())
+    min_count = min(counts.values())
+    filled = sum(1 for row in catalog if (row.get("description_clean") or "").strip())
+    return {
+        "total_products": len(catalog),
+        "unique_types": len(ordered),
+        "type_distribution": ordered,
+        "eligible_types": eligible_types,
+        "small_types": small_types,
+        "imbalance_ratio": round(max_count / min_count, 2),
+        "clean_description_filled": filled,
+        "clean_description_empty": len(catalog) - filled,
+    }
+
+
 class Recommender:
     def __init__(self, catalog, configuration, holdout=()):
+        if configuration not in CONFIGURATIONS:
+            raise ValueError(f"Unknown configuration: {configuration}")
+        settings = CONFIGURATIONS[configuration]
         self.ids = [row["product_id"] for row in catalog]
         self.index = {key: offset for offset, key in enumerate(self.ids)}
         self.product_types = [product_type_of(row) for row in catalog]
-        documents = [
-            preprocess_text(" ".join(row[column] for column in TEXT_COLUMNS))
-            for row in catalog
-        ]
+
+        name_weight = settings["name_weight"]
+        documents = []
+        for row in catalog:
+            parts = [row["name"]] * name_weight + [
+                row[column] for column in TEXT_COLUMNS if column != "name"
+            ]
+            documents.append(preprocess_text(" ".join(parts)))
+
         training_documents = [doc for key, doc in zip(self.ids, documents) if key not in holdout]
         if not training_documents:
             raise ValueError("Evaluation requires at least one catalog row outside the holdout")
 
-        vectorizer = TfidfVectorizer(ngram_range=CONFIGURATIONS[configuration])
+        vectorizer = TfidfVectorizer(
+            ngram_range=settings["ngram_range"],
+            sublinear_tf=settings["sublinear_tf"],
+        )
         vectorizer.fit(training_documents)
         self.matrix = vectorizer.transform(documents)
 
@@ -124,6 +306,7 @@ def evaluate(catalog, labels):
             excluded[query] = same_type_candidates
 
     scores = dict.fromkeys(CONFIGURATIONS)
+    scores_at_3 = dict.fromkeys(CONFIGURATIONS)
     per_query_scores = {configuration: {} for configuration in CONFIGURATIONS}
     excluded_details = {
         query: {
@@ -139,12 +322,18 @@ def evaluate(catalog, labels):
         for configuration in CONFIGURATIONS:
             engine = Recommender(catalog, configuration, holdout=set(labels))
             if eligible:
+                per_query_p3 = []
                 for query, relevant in eligible.items():
+                    ranked = engine.recommend(query, 5)
                     per_query_scores[configuration][query] = (
-                        len(relevant.intersection(engine.recommend(query, 5))) / 5
+                        len(relevant.intersection(ranked)) / 5
                     )
-                scores[configuration] = (
-                    sum(per_query_scores[configuration].values()) / len(eligible)
+                    per_query_p3.append(len(relevant.intersection(ranked[:3])) / 3)
+                scores[configuration] = round(
+                    sum(per_query_scores[configuration].values()) / len(eligible), 4
+                )
+                scores_at_3[configuration] = round(
+                    sum(per_query_p3) / len(eligible), 4
                 )
             for query in excluded:
                 excluded_details[query]["matched"][configuration] = len(
@@ -154,6 +343,7 @@ def evaluate(catalog, labels):
     return {
         "query_count": len(eligible),
         "precision_at_5": scores,
+        "precision_at_3": scores_at_3,
         "per_query_precision_at_5": per_query_scores,
         "excluded_queries": excluded,
         "excluded_details": excluded_details,
@@ -164,7 +354,10 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description="Compare recommendation configurations on labeled queries.")
     parser.add_argument("--catalog", type=Path, default=ROOT / "catalog.demo.csv")
     parser.add_argument("--labels", type=Path, default=ROOT / "relevance.demo.json")
+    parser.add_argument("--inspect", action="store_true", help="Inspect catalog class balance and description stats.")
     args = parser.parse_args()
     catalog = load_catalog(args.catalog)
-    print(json.dumps(evaluate(catalog, load_labels(args.labels, catalog)), indent=2))
-
+    if args.inspect:
+        print(json.dumps(analyze_catalog(catalog), indent=2))
+    else:
+        print(json.dumps(evaluate(catalog, load_labels(args.labels, catalog)), indent=2))

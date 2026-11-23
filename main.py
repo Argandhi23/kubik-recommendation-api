@@ -14,17 +14,11 @@ class RecommendationResponse(BaseModel):
         json_schema_extra={
             "examples": [
                 {
-                    "product_id": "45014939682",
-                    "recommendations": [
-                        "48918668892",
-                        "45818909422",
-                        "48068592738",
-                        "57468266613",
-                        "56364921761",
-                    ],
+                    "product_id": "M0024",
+                    "recommendations": ["M0011", "M0023", "M0036", "M0045", "M0050"],
                 },
                 {
-                    "product_id": "52317562154",
+                    "product_id": "M0008",
                     "recommendations": [],
                 },
             ]
@@ -37,10 +31,30 @@ class RecommendationResponse(BaseModel):
     )
 
 
+def _default_catalog_path():
+    ds_catalog = ROOT / "kubik_society_catalog.csv"
+    return ds_catalog if ds_catalog.exists() else ROOT / "catalog.demo.csv"
+
+
+def _resolve_catalog_path():
+    env_value = (os.environ.get("CATALOG_CSV") or "").strip()
+    if not env_value:
+        return _default_catalog_path()
+    candidate = Path(env_value)
+    if candidate.exists():
+        return candidate
+    relative = ROOT / env_value
+    if relative.exists():
+        return relative
+    if candidate.name == "catalog.shopee.csv":
+        return _default_catalog_path()
+    return candidate
+
+
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    path = Path(os.environ.get("CATALOG_CSV", ROOT / "catalog.demo.csv"))
-    configuration = os.environ.get("RECOMMENDER_CONFIG", "unigram")
+    path = _resolve_catalog_path()
+    configuration = os.environ.get("RECOMMENDER_CONFIG", "unigram-bigram-tuned")
     if configuration not in CONFIGURATIONS:
         raise ValueError(f"Invalid RECOMMENDER_CONFIG: {configuration}")
     app.state.recommender = Recommender(load_catalog(path), configuration)
@@ -51,9 +65,10 @@ app = FastAPI(
     title="Kubik Society Recommendations",
     description=(
         "REST API rekomendasi produk serupa Kubik Society (Capstone Asah 2026 A26-CS077). "
-        "Menggunakan praolah teks, TF-IDF, cosine similarity, dan penyaringan jenis produk."
+        "Menggunakan katalog master DS (121 produk, ID M0001–M0121) dengan praolah boilerplate "
+        "otomatis, TF-IDF + tuning, cosine similarity, dan penyaringan jenis produk."
     ),
-    version="0.2.0",
+    version="0.3.0",
     lifespan=lifespan,
 )
 
@@ -91,22 +106,26 @@ def recommendations(
     product_id: Annotated[
         str,
         PathParam(
-            description="ID produk sesuai katalog aktif (string).",
+            description="ID produk internal sesuai katalog DS (contoh: M0024, M0001, M0059, M0008).",
             openapi_examples={
-                "flanel_5_saran": {
+                "ds_flanel_5_saran": {
                     "summary": "Kemeja Flanel Shadow Plaid (5 saran)",
-                    "value": "45014939682",
+                    "value": "M0024",
                 },
-                "stripe_1_saran": {
-                    "summary": "Kemeja Stripe Salur Pink (1 saran)",
-                    "value": "29041281204",
+                "ds_jaket_5_saran": {
+                    "summary": "Jaket Flanel Wood (5 saran jaket)",
+                    "value": "M0001",
                 },
-                "jaket_kosong": {
-                    "summary": "Jaket Flanel Wood (0 saran / kosong)",
-                    "value": "52317562154",
+                "ds_parfum_3_saran": {
+                    "summary": "Eau De Parfum 50ML (3 saran parfum)",
+                    "value": "M0059",
+                },
+                "ds_buku_kosong": {
+                    "summary": "Buku Mulai Bisnis (0 saran / kosong)",
+                    "value": "M0008",
                 },
                 "demo": {
-                    "summary": "Produk katalog demo",
+                    "summary": "Katalog demo sintetis",
                     "value": "DEMO-001",
                 },
             },
@@ -127,4 +146,3 @@ def recommendations(
     except KeyError as error:
         raise HTTPException(status_code=404, detail="PRODUCT_NOT_FOUND") from error
     return RecommendationResponse(product_id=product_id, recommendations=ranked_ids)
-

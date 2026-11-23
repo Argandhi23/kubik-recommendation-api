@@ -3,8 +3,8 @@ import json
 from recommender import ROOT, Recommender, load_catalog
 
 
-def build_payload(catalog):
-    model = Recommender(catalog, "unigram")
+def build_payload(catalog, configuration="unigram-bigram-tuned"):
+    model = Recommender(catalog, configuration)
     return {
         row["product_id"]: {
             "name": row["name"],
@@ -48,7 +48,7 @@ li { line-height: 1.45; padding: 8px 0; }
 <main>
   <header>
     <h1>Uji Rekomendasi Produk</h1>
-    <p>Kubik Society · Hasil mesin rekomendasi Python pada katalog Shopee. Halaman uji ini berjalan offline.</p>
+    <p>Kubik Society · Hasil mesin rekomendasi Python (unigram-bigram-tuned) pada katalog master DS (121 produk). Halaman uji ini berjalan offline.</p>
   </header>
   <section>
     <label for="product">Pilih produk</label>
@@ -69,9 +69,10 @@ const list = document.getElementById("recommendations");
 const status = document.getElementById("status");
 
 const examples = [
-  ["45014939682", "Kemeja Flanel Shadow Plaid"],
-  ["29041281204", "Kemeja Stripe Salur Pink"],
-  ["52317562154", "Jaket Flanel Wood"]
+  ["M0024", "M0024 · Kemeja Flanel Shadow Plaid (5 saran)"],
+  ["M0001", "M0001 · Jaket Flanel Wood (5 saran jaket)"],
+  ["M0059", "M0059 · Eau De Parfum 50ML (3 saran parfum)"],
+  ["M0008", "M0008 · Buku Mulai Bisnis (0 saran / kosong)"]
 ].filter(([id]) => Object.hasOwn(products, id));
 const pinned = new Set(examples.map(([id]) => id));
 for (const [id, label] of examples) {
@@ -81,7 +82,7 @@ const rest = Object.entries(products)
   .filter(([id]) => !pinned.has(id))
   .sort(([, a], [, b]) => a.name.localeCompare(b.name, "id"));
 for (const [id, product] of rest) {
-  select.append(new Option(product.name, id));
+  select.append(new Option(id + " · " + product.name, id));
 }
 
 function showRecommendations() {
@@ -89,7 +90,7 @@ function showRecommendations() {
   const ids = product.recommendations;
   list.replaceChildren(...ids.map(id => {
     const item = document.createElement("li");
-    item.textContent = products[id].name;
+    item.textContent = id + " · " + products[id].name;
     return item;
   }));
   related.hidden = ids.length === 0;
@@ -106,8 +107,8 @@ showRecommendations();
 
 
 if __name__ == "__main__":
-    catalog = load_catalog(ROOT / "catalog.shopee.csv")
+    source = ROOT / "kubik_society_catalog.csv"
+    catalog = load_catalog(source)
     output = ROOT / "Uji-Rekomendasi-Kubik-Society.html"
     output.write_text(render_preview(build_payload(catalog)), encoding="utf-8")
-    print(f"Halaman uji dibuat: {output.name}")
-
+    print(f"Halaman uji dibuat: {output.name} ({len(catalog)} produk dari {source.name})")
