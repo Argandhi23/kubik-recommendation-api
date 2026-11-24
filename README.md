@@ -15,10 +15,11 @@ Kubik Society (UMKM fashion/clothing) membangun website mandiri untuk mengurangi
 - **Dataset Pendukung / Pengujian:**
   - `catalog.demo.csv` & `relevance.demo.json`: 8 produk sintetis (`DEMO-*`) untuk uji unit.
   - `relevance.ds.pilot.json`: draf label relevansi pilot (14 kueri) untuk ditinjau dan difinalkan bersama Shakyla.
-- **Library Utama:**
+- **Library & API Utama:**
   - `fastapi` (`>=0.115,<1`) — REST API & dokumentasi OpenAPI/Swagger (`/docs`).
   - `uvicorn` (`>=0.34,<1`) — ASGI server.
   - `scikit-learn` (`>=1.6,<2`) — `TfidfVectorizer` dan `cosine_similarity`.
+  - **Google Gemini REST API (`generativelanguage.googleapis.com/v1beta`)** — model utama `gemini-flash-lite-latest` dengan cadangan otomatis `gemini-3.5-flash-lite`, dipanggil dari backend Laravel (`kubik-society/app/Services/GeminiDescriptionService.php`) menggunakan kunci server `KUBIK_GEMINI_API_KEY`/`GEMINI_API_KEY`.
 - **Deployment Daring:**
   - Base URL: https://kubik-recommendation-api.onrender.com
   - OpenAPI / Swagger siap coba: https://kubik-recommendation-api.onrender.com/docs
@@ -104,16 +105,31 @@ Buka `Uji-Rekomendasi-Kubik-Society.html` langsung di browser untuk meninjau rek
 .\.venv\Scripts\python.exe -B build_preview.py
 ```
 
-## Rancangan Generator Deskripsi Gemini (Main Quest ke-2)
+## Generator Draf Deskripsi Gemini (Main Quest ke-2 & Side Quest Prompt/Error Handling)
 
-Input atribut yang diusulkan: `name`, `category`, `material`, `color`, `pattern`, dan catatan produk faktual.
+Diimplementasikan di backend Laravel (`../kubik-society/app/Services/GeminiDescriptionService.php` & `AdminAiDescriptionController.php`) dan terintegrasi pada form produk di dashboard admin React (`../kubik-society-frontend/src/pages/Admin.tsx`).
 
-> Tulis draf deskripsi produk fashion dalam bahasa Indonesia, maksimal dua paragraf pendek. Gunakan hanya atribut yang diberikan. Abaikan atribut kosong. Hindari klaim promo, stok, ukuran, garansi, dan bahan yang belum dikonfirmasi. Keluarkan isi deskripsi saja.
-
-Alur integrasi: dipanggil lewat backend saat admin memilih **Buat draf**, ditampilkan di kolom teks yang bisa disunting admin sebelum publikasi, disertai penyimpanan riwayat draf dan fallback pengisian manual jika API gagal atau kuota habis.
+- **Endpoint Admin (khusus `auth:sanctum` + `admin`):**
+  - `POST /api/v1/admin/ai/generate-description` — menghasilkan draf deskripsi editable dan otomatis menyimpannya ke tabel `ai_description_drafts`.
+  - `GET /api/v1/admin/ai/description-drafts` — mengambil riwayat draf AI admin.
+- **Prompt Terstruktur + 3 Few-Shot (`kubik-v1-fewshot`):**
+  - `systemInstruction` menetapkan gaya bahasa Kubik Society (streetwear lokal, kasual-modern, bahasa Indonesia, maksimal 2 paragraf pendek ~55–105 kata, teks murni tanpa markdown), hanya memakai atribut faktual input (`name`, `category`, `collection`, `fabric`, `fit`, `color`, `pattern`, `key_features`, `notes`), mengabaikan atribut kosong, dan melarang halusinasi harga/promo/stok/size chart/garansi/bahan.
+  - Disertai **3 pasangan contoh *few-shot*** (Kemeja Flanel, T-Shirt dengan atribut parsial, dan Kacamata UV400 tanpa `fabric`/`fit`) agar gaya penulisan konsisten lintas kategori.
+- **Contoh Output Nyata (`gemini-flash-lite-latest`, `1153 ms`):**
+  - Input `M0024` (`Kemeja Flanel Veterano Shadow Plaid`, `Cotton Flanel`, `Boxy Fit`, `Hitam`, `Shadow Plaid`, `Kancing depan`, `Main Label Woven`):
+    > Kemeja Flanel Veterano Shadow Plaid hadir dengan motif shadow plaid bernuansa hitam yang mudah dipadukan untuk gaya kasual harian. Dibuat dari bahan cotton flanel berkualitas dengan potongan boxy fit, kemeja ini menawarkan tampilan santai yang tetap nyaman untuk berbagai aktivitas.
+    >
+    > Dilengkapi fitur kancing depan serta detail main label woven khas Kubik Society, pakaian ini sangat cocok dipakai sebagai atasan langsung maupun outer untuk melengkapi gaya streetwear andalanmu.
+  - Input `M0085` (produk TikTok tanpa deskripsi, hanya `name`, `category: T-Shirt`, `color: Hitam`): model tidak mengarang bahan maupun potongan (`fabric`/`fit` tetap diabaikan).
+- **Penanganan Input Invalid, Timeout, Kuota Gratis, & Fallback Manual:**
+  - Input tidak valid (`name` kosong) → `422 VALIDATION_ERROR`.
+  - Non-admin / belum login → `401`/`403`.
+  - Model utama sibuk (`503`) → otomatis coba ulang sekali ke model cadangan (`gemini-3.5-flash-lite`).
+  - Batas kuota gratis (`429 GEMINI_QUOTA_EXCEEDED`), lambat/timeout (`504 GEMINI_TIMEOUT`), atau kunci belum aktif (`503 GEMINI_NOT_CONFIGURED`) → mengembalikan pesan jelas bahasa Indonesia + `manual_fallback_allowed: true` sehingga admin tetap dapat mengetik & menyimpan deskripsi secara manual.
 
 ## Referensi
 
+- [Google Gemini API Documentation](https://ai.google.dev/gemini-api/docs)
 - [FastAPI Lifespan Events](https://fastapi.tiangolo.com/advanced/events/)
 - [scikit-learn TfidfVectorizer](https://scikit-learn.org/stable/modules/generated/sklearn.feature_extraction.text.TfidfVectorizer.html)
 - [scikit-learn cosine_similarity](https://scikit-learn.org/stable/modules/generated/sklearn.metrics.pairwise.cosine_similarity.html)
