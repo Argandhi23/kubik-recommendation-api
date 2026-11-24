@@ -91,10 +91,10 @@ Evaluasi menggunakan `holdout` (seluruh kueri uji dikeluarkan saat `fit()` TF-ID
 | ID belum ada di katalog model | `404` dengan `{"detail":"PRODUCT_NOT_FOUND"}`. |
 | `limit` di luar rentang atau bukan integer | `422` dengan detail validasi FastAPI. |
 
-Catatan integrasi Laravel (Tafrih & Adit):
-- Gunakan **`product_id_internal` (`M0001`–`M0121`)** sebagai kunci sinkronisasi antara MySQL (`product_code`) dan FastAPI.
-- Ambil detail produk (nama, harga, stok, foto) dari MySQL mengikuti urutan `recommendations`.
-- Sembunyikan bagian **Produk Serupa** saat hasil `[]`; gunakan fallback kategori sejenis dari MySQL + cache Laravel saat API timeout/error/`404`.
+Catatan integrasi Laravel & Frontend (kontrak tertulis final di `../kubik-society/docs/API_CONTRACT.md`):
+- Gunakan kolom **`product_code`** pada tabel `products` Laravel untuk menyimpan **`product_id_internal` (`M0001`–`M0121`)** sebagai kunci sinkronisasi ke FastAPI.
+- Endpoint proxy Laravel: **`GET /api/v1/products/{product}/recommendations?limit=5`** (menerima `id`, `product_code`, atau `slug`) dengan timeout singkat (`4` detik), cache daftar ID rekomendasi, *hydrate* detail produk aktif dari database sesuai urutan FastAPI, serta fallback kategori sejenis saat FastAPI *cold-start*/timeout/error/`404`.
+- Frontend (`ProductDetail.tsx`) memanggil endpoint proxy Laravel tersebut dan **menyembunyikan section Produk Serupa** saat hasil akhir `[]` (mis. `M0008` Buku).
 
 ## Halaman Uji Offline
 
