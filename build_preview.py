@@ -48,7 +48,7 @@ li { line-height: 1.45; padding: 8px 0; }
 <main>
   <header>
     <h1>Uji Rekomendasi Produk</h1>
-    <p>Kubik Society · Hasil mesin rekomendasi Python (unigram-bigram-tuned) pada katalog master DS (121 produk). Halaman uji ini berjalan offline.</p>
+    <p>Kubik Society · Hasil mesin rekomendasi Python (unigram-bigram-tuned) pada katalog master DS final (119 produk). Halaman uji ini berjalan offline.</p>
   </header>
   <section>
     <label for="product">Pilih produk</label>
@@ -71,7 +71,7 @@ const status = document.getElementById("status");
 const examples = [
   ["M0024", "M0024 · Kemeja Flanel Shadow Plaid (5 saran)"],
   ["M0001", "M0001 · Jaket Flanel Wood (5 saran jaket)"],
-  ["M0059", "M0059 · Eau De Parfum 50ML (3 saran parfum)"],
+  ["M0060", "M0060 · Eau De Parfum 50ML (3 saran parfum)"],
   ["M0008", "M0008 · Buku Mulai Bisnis (0 saran / kosong)"]
 ].filter(([id]) => Object.hasOwn(products, id));
 const pinned = new Set(examples.map(([id]) => id));

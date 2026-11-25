@@ -65,10 +65,10 @@ app = FastAPI(
     title="Kubik Society Recommendations",
     description=(
         "REST API rekomendasi produk serupa Kubik Society (Capstone Asah 2026 A26-CS077). "
-        "Menggunakan katalog master DS (121 produk, ID M0001–M0121) dengan praolah boilerplate "
+        "Menggunakan katalog master DS final (119 produk, ID M0001–M0119) dengan praolah boilerplate "
         "otomatis, TF-IDF + tuning, cosine similarity, dan penyaringan jenis produk."
     ),
-    version="0.3.0",
+    version="0.3.1",
     lifespan=lifespan,
 )
 
@@ -106,7 +106,7 @@ def recommendations(
     product_id: Annotated[
         str,
         PathParam(
-            description="ID produk internal sesuai katalog DS (contoh: M0024, M0001, M0059, M0008).",
+            description="ID produk internal sesuai katalog DS (contoh: M0024, M0001, M0060, M0008).",
             openapi_examples={
                 "ds_flanel_5_saran": {
                     "summary": "Kemeja Flanel Shadow Plaid (5 saran)",
@@ -118,7 +118,7 @@ def recommendations(
                 },
                 "ds_parfum_3_saran": {
                     "summary": "Eau De Parfum 50ML (3 saran parfum)",
-                    "value": "M0059",
+                    "value": "M0060",
                 },
                 "ds_buku_kosong": {
                     "summary": "Buku Mulai Bisnis (0 saran / kosong)",

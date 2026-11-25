@@ -182,7 +182,7 @@ class RecommenderTests(unittest.TestCase):
 
     def test_load_catalog_supports_ds_master_csv_and_refines_lainnya(self):
         ds_catalog = load_catalog(ROOT / "kubik_society_catalog.csv")
-        self.assertEqual(len(ds_catalog), 121)
+        self.assertEqual(len(ds_catalog), 119)
         by_id = {row["product_id"]: row for row in ds_catalog}
 
         self.assertEqual(by_id["M0002"]["description_clean"], "")
@@ -190,12 +190,13 @@ class RecommenderTests(unittest.TestCase):
         self.assertNotIn("UNBOXING", by_id["M0001"]["description_clean"])
 
         self.assertEqual(by_id["M0001"]["product_type"], "jaket")
-        self.assertEqual(by_id["M0059"]["product_type"], "parfum")
-        self.assertEqual(by_id["M0102"]["product_type"], "hoodie")
-        self.assertEqual(by_id["M0099"]["product_type"], "topi")
+        self.assertEqual(by_id["M0060"]["product_type"], "parfum")
+        self.assertEqual(by_id["M0101"]["product_type"], "hoodie")
+        self.assertEqual(by_id["M0098"]["product_type"], "topi")
         self.assertEqual(by_id["M0067"]["product_type"], "tas")
-        self.assertEqual(by_id["M0094"]["product_type"], "knitwear")
+        self.assertEqual(by_id["M0094"]["product_type"], "cardigan knitwear")
         self.assertEqual(by_id["M0084"]["product_type"], "t-shirt")
+        self.assertEqual(by_id["M0059"]["product_type"], "kemeja")
 
     def test_recommender_on_ds_catalog_keeps_same_type_and_matches_bilingual_colors(self):
         ds_catalog = load_catalog(ROOT / "kubik_society_catalog.csv")
@@ -206,8 +207,8 @@ class RecommenderTests(unittest.TestCase):
         self.assertEqual(len(jackets), 5)
         self.assertTrue(all(by_id[item]["product_type"] == "jaket" for item in jackets))
 
-        perfumes = engine.recommend("M0059", 5)
-        self.assertEqual(set(perfumes), {"M0086", "M0090", "M0110"})
+        perfumes = engine.recommend("M0060", 5)
+        self.assertEqual(set(perfumes), {"M0086", "M0090", "M0109"})
 
         self.assertEqual(engine.recommend("M0008", 5), [])
 
@@ -215,12 +216,13 @@ class RecommenderTests(unittest.TestCase):
         self.assertIn("M0085", hand_eyes[:2])
 
         stripe_green = engine.recommend("M0022", 5)
-        self.assertIn("M0037", stripe_green[:3])
+        self.assertTrue(all(by_id[item]["product_type"] == "kemeja stripe" for item in stripe_green))
+        self.assertTrue({"M0009", "M0042", "M0044"}.issubset(set(stripe_green[:3])))
 
     def test_analyze_catalog_reports_class_distribution_and_description_coverage(self):
         ds_catalog = load_catalog(ROOT / "kubik_society_catalog.csv")
         stats = analyze_catalog(ds_catalog)
-        self.assertEqual(stats["total_products"], 121)
+        self.assertEqual(stats["total_products"], 119)
         self.assertIn("kemeja flanel", stats["eligible_types"])
         self.assertIn("jaket", stats["eligible_types"])
         self.assertIn("buku", stats["small_types"])
@@ -228,7 +230,7 @@ class RecommenderTests(unittest.TestCase):
         self.assertGreater(stats["clean_description_empty"], 90)
         self.assertEqual(
             stats["clean_description_filled"] + stats["clean_description_empty"],
-            121,
+            119,
         )
 
     def test_tuned_configurations_are_available_in_configurations(self):
@@ -242,7 +244,7 @@ class RecommenderTests(unittest.TestCase):
         ds_labels = load_labels(ROOT / "relevance.ds.pilot.json", ds_catalog)
         results = evaluate(ds_catalog, ds_labels)
         self.assertEqual(results["query_count"], 10)
-        self.assertEqual(set(results["excluded_queries"]), {"M0059", "M0016", "M0102", "M0008"})
+        self.assertEqual(set(results["excluded_queries"]), {"M0060", "M0016", "M0101", "M0008"})
         self.assertGreater(
             results["precision_at_5"]["unigram-bigram-tuned"],
             results["precision_at_5"]["unigram"],

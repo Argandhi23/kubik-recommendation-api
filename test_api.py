@@ -52,8 +52,8 @@ class ApiTests(unittest.TestCase):
                     self.assertEqual(len(jackets.recommendations), 5)
                     self.assertNotIn("M0001", jackets.recommendations)
 
-                    perfumes = recommendations("M0059", request, limit=5)
-                    self.assertEqual(set(perfumes.recommendations), {"M0086", "M0090", "M0110"})
+                    perfumes = recommendations("M0060", request, limit=5)
+                    self.assertEqual(set(perfumes.recommendations), {"M0086", "M0090", "M0109"})
 
                     book = recommendations("M0008", request, limit=5)
                     self.assertEqual(book.recommendations, [])
