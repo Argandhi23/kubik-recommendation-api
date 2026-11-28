@@ -24,9 +24,10 @@ def verify(base_url):
     prefix = "/v1/recommendations/"
     for product_id, limit, expected_count, exact in (
         ("M0008", 5, 0, []),
-        ("M0060", 5, 3, None),
+        ("M0060", 5, 4, None),
         ("M0001", 5, 5, None),
         ("M0024", 5, 5, None),
+        ("M0149", 5, 5, None),
         ("M0024", 2, 2, None),
     ):
         def matches(body, expected_id=product_id, count=expected_count, exact_ids=exact):

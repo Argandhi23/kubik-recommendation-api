@@ -38,13 +38,27 @@ TOKEN_NORMALIZATION = {
     "jacket": "jaket",
     "workjaket": "workjacket",
     "tshirt": "kaos",
+    "tshirts": "kaos",
     "tees": "kaos",
     "hearthbreak": "heartbreak",
+    "hearthbreaker": "heartbreaker",
     "shoping": "shopping",
     "stylis": "stylish",
     "parfume": "parfum",
     "accesories": "aksesoris",
+    "accessories": "aksesoris",
+    "leoparf": "leopard",
+    "brawjiaya": "brawijaya",
+    "bline": "beline",
+    "grafity": "graffiti",
+    "cloting": "clothing",
+    "yarnded": "yarndyed",
+    "kanvas": "canvas",
+    "coffe": "coffee",
+    "mocca": "mocha",
+    "coklat": "cokelat",
     "salur": "stripe",
+    "strip": "stripe",
     "garis": "stripe",
     "black": "hitam",
     "white": "putih",
@@ -58,6 +72,22 @@ TOKEN_NORMALIZATION = {
     "cream": "krem",
     "orange": "oranye",
 }
+PHRASE_NORMALIZATION = (
+    (re.compile(r"(?i)\bt[\s\-]+shirts?\b"), " kaos "),
+    (re.compile(r"(?i)\bgrow\s+up\b"), " growup "),
+    (re.compile(r"(?i)\bredblack\b"), " merah hitam "),
+    (re.compile(r"(?i)\bshoulder\s+bag\b"), " shoulderbag "),
+    (re.compile(r"(?i)\bsling\s+bag\b"), " slingbag "),
+    (re.compile(r"(?i)\btote\s+bag\b"), " totebag "),
+    (re.compile(r"(?i)\bshort\s+pants\b"), " shortpants "),
+    (re.compile(r"(?i)\blong\s+pants\b"), " longpants "),
+    (re.compile(r"(?i)\bshort\s+shirt\b"), " shortshirt "),
+    (re.compile(r"(?i)\blong\s+shirt\b"), " longshirt "),
+    (re.compile(r"(?i)\bwork\s+jacket\b"), " workjacket "),
+    (re.compile(r"(?i)\bwork\s+shirt\b"), " workshirt "),
+    (re.compile(r"(?i)\bhalf\s+zipper\b"), " halfzipper "),
+    (re.compile(r"(?i)\blong\s+stripe\b"), " longstripe "),
+)
 BOILERPLATE_CUTOFF_PATTERNS = (
     re.compile(r"(?is)\bcatatan\b.*"),
     re.compile(r"(?is)\bproduk\s+original\b.*"),
@@ -83,7 +113,7 @@ BOILERPLATE_LINE_PATTERNS = (
 )
 BRAND_NOISE_PATTERNS = (
     re.compile(r"(?i)\bkubik\s*soc?iety\b"),
-    re.compile(r"(?i)\bkubikscty\b"),
+    re.compile(r"(?i)\b(?:the)?k(?:u)?b(?:i)?kscty\b"),
     re.compile(r"(?i)\bkaos\s+pria\s+wanita\s+clothing\s+distro\b"),
 )
 SIZE_TOKENS = frozenset({"xs", "s", "m", "l", "xl", "xxl", "xxxl", "all size"})
@@ -126,6 +156,8 @@ def preprocess_text(text):
     cleaned = str(text or "")
     for pattern in BRAND_NOISE_PATTERNS:
         cleaned = pattern.sub(" ", cleaned)
+    for pattern, replacement in PHRASE_NORMALIZATION:
+        cleaned = pattern.sub(replacement, cleaned)
     tokens = re.sub(r"[^a-z0-9]+", " ", cleaned.casefold()).split()
     normalized = [TOKEN_NORMALIZATION.get(token, token) for token in tokens]
     filtered = [token for token in normalized if token not in STOPWORDS]

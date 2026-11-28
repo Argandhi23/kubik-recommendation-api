@@ -7,14 +7,14 @@ Capstone Asah 2026 · Tim **A26-CS077** · **Faqih Rafasha Argandhi** (`ae284b6y
 Kubik Society (UMKM fashion/clothing) membangun website mandiri untuk mengurangi ketergantungan pada marketplace yang memiliki potongan komisi tinggi (misalnya produk Rp290.000 menghasilkan sekitar Rp240.000 bersih). Layanan AI ini menyelesaikan dua masalah utama:
 
 1. **Rekomendasi Produk Serupa (FastAPI + TF-IDF + Cosine Similarity):** membantu pengunjung di halaman detail produk menemukan hingga 5 produk sejenis yang paling relevan secara otomatis tanpa memaksakan rekomendasi lintas jenis barang.
-2. **Generator Draf Deskripsi Produk (Gemini API lewat backend):** membantu admin membuat draf deskripsi produk secara cepat dan dapat disunting sebelum terbit. Berdasarkan audit katalog DS final (`119` produk), **101 dari 119 produk (84,9%) belum memiliki deskripsi produk yang bersih** dari teks boilerplate toko.
+2. **Generator Draf Deskripsi Produk (Gemini API lewat backend):** membantu admin membuat draf deskripsi produk secara cepat dan dapat disunting sebelum terbit. Berdasarkan audit katalog terbaru (`215` produk), **197 dari 215 produk (91,6%) belum memiliki deskripsi asli bebas boilerplate** dari ekspor Shopee `basic_info`.
 
 ## Sumber Data, API, dan Library
 
-- **Dataset Master Katalog DS (utama):** `kubik_society_catalog.csv` (`119` produk unik, `M0001`–`M0119`, `17` kategori, `0` `Lainnya`) hasil penggabungan ekspor Shopee (31 produk) dan TikTok (110 ID / 109 nama unik) oleh tim Data Science (**Shakyla & Juli**).
+- **Dataset Master Katalog DS (utama, `v0.4.0`):** `kubik_society_catalog.csv` (`215` produk unik, `M0001`–`M0215`, `26` kategori, `0` `Lainnya`, `40` kolom termasuk `material`, `color`, `pattern`, `price`, `price_source`, `stock`, `stock_source`) hasil penggabungan ekspor aktif Shopee terbaru owner (`181` produk berfoto), `basic_info` Shopee (`31` deskripsi awal), dan ekspor TikTok Shop (`110` baris / `109` unik; `75` pasangan lintas platform, `106` Shopee saja, `34` TikTok historis).
 - **Dataset Pendukung / Pengujian:**
   - `catalog.demo.csv` & `relevance.demo.json`: 8 produk sintetis (`DEMO-*`) untuk uji unit.
-  - `relevance.ds.pilot.json`: draf label relevansi pilot (14 kueri) untuk ditinjau dan difinalkan bersama Shakyla.
+  - `relevance.ds.pilot.json`: draf label relevansi pilot (16 kueri: 12 kueri utama + 4 kueri kategori kecil) untuk evaluasi model.
 - **Library & API Utama:**
   - `fastapi` (`>=0.115,<1`) — REST API & dokumentasi OpenAPI/Swagger (`/docs`).
   - `uvicorn` (`>=0.34,<1`) — ASGI server.
@@ -57,27 +57,26 @@ Seluruh pemrosesan diterapkan di [recommender.py](recommender.py):
 1. **Adaptasi & validasi skema CSV (`load_catalog`)**: otomatis mendukung format DS (`product_id_internal`, `product_name_raw`, `category`, `description`, `variation_option_*`) maupun format sederhana (`product_id`, `name`, `category`), menolak duplikasi ID, dan menyimpan ID sebagai string.
 2. **Pembuangan boilerplate toko (`strip_boilerplate`)**: menghapus teks berulang marketplace yang merusak bobot TF-IDF (*Welcome to Clothing Company*, blok *Catatan retur/garansi/video unboxing*, *SIZE EURO*, *Free stiker*, *Happy shoping*, dll.) sambil mempertahankan spesifikasi produk faktual (bahan, kancing/zipper, dimensi, UV400).
 3. **Pemisahan kategori campuran (`refine_product_type`)**: memecah kategori `Lainnya` dari CSV awal menjadi jenis produk spesifik (`parfum`, `hoodie`, `topi`, `tas`, `knitwear`, `aksesoris`, `t-shirt`) agar parfum tidak direkomendasikan hoodie/tas.
-4. **Praolah teks bilingual (`preprocess_text`)**: *casefolding*, penghapusan nama brand berulang & tanda baca, normalisasi typo/sinonim Indonesia–Inggris (`vetrano`→`veterano`, `worlwide`→`worldwide`, `tshirt`→`kaos`, `salur`/`garis`→`stripe`, `black`→`hitam`, `green`→`hijau`, `white`→`putih`, dll.), serta penghapusan stopword dengan fallback aman.
-5. **Penanganan ketidakseimbangan kelas (`44:1`)**: dataset DS final didominasi `kemeja flanel` (44) dan `t-shirt` (26), sedangkan kelas kecil seperti `kacamata`/`kemeja` (3), `tas`/`hoodie` (2), dan `buku`/`kemasan`/`polo shirt`/`cardigan knitwear`/`pin` (1) memiliki kandidat terbatas. Model menyaring kandidat hanya dalam `product_type` yang sama agar kelas mayoritas tidak mendominasi, dan evaluasi memisahkan kategori dengan `< 5` kandidat dari rata-rata utama Precision@5.
+4. **Praolah teks bilingual (`preprocess_text`)**: *casefolding*, penghapusan nama brand berulang & tanda baca, normalisasi typo/sinonim Indonesia–Inggris (`vetrano`→`veterano`, `worlwide`→`worldwide`, `leoparf`→`leopard`, `coffe`→`coffee`, `mocca`→`mocha`, `coklat`→`cokelat`, `brawjiaya`→`brawijaya`, `tshirt`→`kaos`, `salur`/`strip`/`garis`→`stripe`, `black`→`hitam`, `green`→`hijau`, `white`→`putih`, dll.), serta penghapusan stopword dengan fallback aman.
+5. **Penanganan ketidakseimbangan kelas (`62:1`)**: katalog terbaru (`215` produk) didominasi `kemeja flanel` (62) dan `t-shirt` (49), sedangkan kelas kecil seperti `gantungan kunci`/`kacamata`/`parfum` (5), `hoodie`/`asbak` (2), dan 13 kategori unik (1 produk) memiliki kandidat terbatas. Model menyaring kandidat hanya dalam `product_type` yang sama agar kelas mayoritas tidak mendominasi, dan evaluasi memisahkan kategori dengan `< 5` kandidat dari rata-rata utama Precision@5.
 
 ## Perbandingan Model, Tuning, & Alasan Pemilihan
 
 Evaluasi menggunakan `holdout` (seluruh kueri uji dikeluarkan saat `fit()` TF-IDF untuk mencegah *data leakage*) dengan metrik utama **Precision@5** (penyebut tetap 5 pada kueri dengan ≥ 5 kandidat sejenis) dan metrik urutan teratas **Precision@3**. Rincian lengkap ada di [Evaluasi-DS-Kubik-Society.md](Evaluasi-DS-Kubik-Society.md).
 
-### Hasil Evaluasi pada Katalog DS Final (`119` produk, 10 kueri utama across 5 kategori besar + 4 kueri kategori kecil terpisah)
+### Hasil Evaluasi pada Katalog Terbaru (`215` produk, 12 kueri utama across 7 kategori besar + 4 kueri kategori kecil terpisah)
 
-| Konfigurasi | Detail Parameter | Precision@5 (Utama, n=10) | Precision@3 (Top-3) |
+| Konfigurasi | Detail Parameter | Precision@5 (Utama, n=12) | Precision@3 (Top-3) |
 | --- | --- | ---: | ---: |
-| *Tanpa buang boilerplate* (ablation awal) | `unigram` / `unigram-bigram` | `0,70` | — |
-| `unigram` | `(1, 1)`, `sublinear_tf=False`, `name_weight=1` | `0,82` | `0,93` |
-| `unigram-bigram` | `(1, 2)`, `sublinear_tf=False`, `name_weight=1` | `0,82` | `0,87` |
-| `unigram-tuned` | `(1, 1)`, `sublinear_tf=True`, `name_weight=2` | `0,82` | `0,93` |
-| **`unigram-bigram-tuned`** *(Terpilih)* | **`(1, 2)`, `sublinear_tf=True`, `name_weight=2`** | **`0,84`** | **`0,97`** |
+| `unigram` | `(1, 1)`, `sublinear_tf=False`, `name_weight=1` | `0,9333` | `0,9444` |
+| `unigram-bigram` | `(1, 2)`, `sublinear_tf=False`, `name_weight=1` | `0,9333` | `0,9722` |
+| `unigram-tuned` | `(1, 1)`, `sublinear_tf=True`, `name_weight=2` | `0,9333` | `1,0000` |
+| **`unigram-bigram-tuned`** *(Terpilih)* | **`(1, 2)`, `sublinear_tf=True`, `name_weight=2`** | **`0,9500`** | **`1,0000`** |
 
-- **Laporan terpisah 4 kueri kategori kecil (`< 5` kandidat):** `M0060` Parfum (`3/3`), `M0016` Kacamata (`2/2`), `M0101` Hoodie (`1/1`), `M0008` Buku (`0/0`) — seluruh konfigurasi meraih kecocokan penuh sesuai kandidat tersedia.
+- **Laporan terpisah 4 kueri kategori kecil (`< 5` kandidat):** `M0060` Parfum (`4/4`), `M0016` Kacamata (`4/4`), `M0101` Hoodie (`1/1`), `M0008` Buku (`0/0`) — seluruh konfigurasi meraih kecocokan penuh sesuai kandidat tersedia.
 - **Alasan pemilihan `unigram-bigram-tuned`:**
-  1. Pembuangan boilerplate & pembersihan final katalog DS (penghapusan *false match*, duplikat, dan pemisahan seluruh kategori `Lainnya`) menaikkan Precision@5 dari `0,70` → `0,82–0,84`.
-  2. Kombinasi bigram + `sublinear_tf=True` + `name_weight=2` meraih **Precision@5 tertinggi (`0,84`)** sekaligus **Precision@3 tertinggi (`0,97`, 29/30 posisi teratas relevan)**, tetap seimbang antara 88 produk TikTok tanpa deskripsi dan 31 produk Shopee.
+  1. Mengungguli seluruh 3 konfigurasi lain pada **Precision@5 (`0,9500` vs `0,9333`)** sekaligus meraih **Precision@3 sempurna `1,0000`** (36/36 posisi Top-3 relevan) berkat atribut faktual (`material`, `color`, `pattern`), normalisasi frasa/majemuk (`t-shirt`→`kaos`, `grow up`→`growup`, `redblack`→`merah hitam`), dan 0 kategori `Lainnya`.
+  2. Bigram + `sublinear_tf=True` + `name_weight=2` lebih presisi membedakan sub-jenis produk (`Shortshirt Stripe` vs `Longshirt Stripe`, `Mini Kanvas Slingbag`, dan `Semi Boxy Fit`).
 
 ## Kontrak REST API (untuk Integrasi Laravel)
 
@@ -90,13 +89,13 @@ Evaluasi menggunakan `holdout` (seluruh kueri uji dikeluarkan saat `fit()` TF-ID
 | `limit` di luar rentang atau bukan integer | `422` dengan detail validasi FastAPI. |
 
 Catatan integrasi Laravel & Frontend (kontrak tertulis final di `../kubik-society/docs/API_CONTRACT.md`):
-- Gunakan kolom **`product_code`** pada tabel `products` Laravel untuk menyimpan **`product_id_internal` (`M0001`–`M0119`)** sebagai kunci sinkronisasi ke FastAPI.
+- Gunakan kolom **`product_code`** pada tabel `products` Laravel untuk menyimpan **`product_id_internal` (`M0001`–`M0215`)** sebagai kunci sinkronisasi ke FastAPI.
 - Endpoint proxy Laravel: **`GET /api/v1/products/{product}/recommendations?limit=5`** (menerima `id`, `product_code`, atau `slug`) dengan timeout singkat (`4` detik), cache daftar ID rekomendasi, *hydrate* detail produk aktif dari database sesuai urutan FastAPI, serta fallback kategori sejenis saat FastAPI *cold-start*/timeout/error/`404`.
 - Frontend (`ProductDetail.tsx`) memanggil endpoint proxy Laravel tersebut dan **menyembunyikan section Produk Serupa** saat hasil akhir `[]` (mis. `M0008` Buku).
 
 ## Halaman Uji Offline
 
-Buka `Uji-Rekomendasi-Kubik-Society.html` langsung di browser untuk meninjau rekomendasi seluruh 119 produk katalog DS final secara offline. Bangun ulang setelah perubahan dengan:
+Buka `Uji-Rekomendasi-Kubik-Society.html` langsung di browser untuk meninjau rekomendasi seluruh 215 produk katalog terbaru secara offline. Bangun ulang setelah perubahan dengan:
 
 ```powershell
 .\.venv\Scripts\python.exe -B build_preview.py

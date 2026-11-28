@@ -15,7 +15,7 @@ class RecommendationResponse(BaseModel):
             "examples": [
                 {
                     "product_id": "M0024",
-                    "recommendations": ["M0011", "M0023", "M0036", "M0045", "M0050"],
+                    "recommendations": ["M0011", "M0002", "M0007", "M0023", "M0003"],
                 },
                 {
                     "product_id": "M0008",
@@ -65,10 +65,11 @@ app = FastAPI(
     title="Kubik Society Recommendations",
     description=(
         "REST API rekomendasi produk serupa Kubik Society (Capstone Asah 2026 A26-CS077). "
-        "Menggunakan katalog master DS final (119 produk, ID M0001–M0119) dengan praolah boilerplate "
-        "otomatis, TF-IDF + tuning, cosine similarity, dan penyaringan jenis produk."
+        "Menggunakan katalog master DS terbaru (215 produk, ID M0001–M0215: 181 produk aktif Shopee + 34 historis TikTok) "
+        "dengan praolah boilerplate & atribut faktual (material, warna, motif), TF-IDF + tuning, cosine similarity, "
+        "dan penyaringan jenis produk."
     ),
-    version="0.3.1",
+    version="0.4.0",
     lifespan=lifespan,
 )
 
@@ -113,11 +114,15 @@ def recommendations(
                     "value": "M0024",
                 },
                 "ds_jaket_5_saran": {
-                    "summary": "Jaket Flanel Wood (5 saran jaket)",
+                    "summary": "Jaket Flanel Leomord Leather (5 saran jaket)",
                     "value": "M0001",
                 },
-                "ds_parfum_3_saran": {
-                    "summary": "Eau De Parfum 50ML (3 saran parfum)",
+                "ds_tas_5_saran": {
+                    "summary": "Mini Kanvas Slingbag Cream (5 saran tas)",
+                    "value": "M0149",
+                },
+                "ds_parfum_4_saran": {
+                    "summary": "Eau De Parfum 50ML (4 saran parfum)",
                     "value": "M0060",
                 },
                 "ds_buku_kosong": {
