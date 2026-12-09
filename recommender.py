@@ -169,7 +169,7 @@ def _extract_variation_color(raw):
     if variation_name not in ("warna", "color", "motif"):
         return ""
     options = []
-    for index in range(1, 6):
+    for index in range(1, 8):
         option = " ".join((raw.get(f"variation_option_{index}") or "").split())
         if option and option.casefold() not in SIZE_TOKENS:
             options.append(option)

@@ -182,8 +182,10 @@ class RecommenderTests(unittest.TestCase):
 
     def test_load_catalog_supports_ds_master_csv_and_refines_lainnya(self):
         ds_catalog = load_catalog(ROOT / "kubik_society_catalog.csv")
-        self.assertEqual(len(ds_catalog), 215)
+        self.assertEqual(len(ds_catalog), 210)
         by_id = {row["product_id"]: row for row in ds_catalog}
+        for retired_id in ("M0104", "M0109", "M0148", "M0172", "M0213"):
+            self.assertNotIn(retired_id, by_id)
 
         self.assertEqual(by_id["M0002"]["description_clean"], "")
         self.assertIn("Cotton Flanel Combination Leather", by_id["M0001"]["description_clean"])
@@ -212,7 +214,7 @@ class RecommenderTests(unittest.TestCase):
         self.assertTrue(all(by_id[item]["product_type"] == "jaket" for item in jackets))
 
         perfumes = engine.recommend("M0060", 5)
-        self.assertEqual(set(perfumes), {"M0086", "M0090", "M0109", "M0120"})
+        self.assertEqual(set(perfumes), {"M0086", "M0090", "M0120"})
 
         self.assertEqual(engine.recommend("M0008", 5), [])
         self.assertEqual(engine.recommend("M0164", 5), [])
@@ -233,7 +235,7 @@ class RecommenderTests(unittest.TestCase):
     def test_analyze_catalog_reports_class_distribution_and_description_coverage(self):
         ds_catalog = load_catalog(ROOT / "kubik_society_catalog.csv")
         stats = analyze_catalog(ds_catalog)
-        self.assertEqual(stats["total_products"], 215)
+        self.assertEqual(stats["total_products"], 210)
         self.assertIn("kemeja flanel", stats["eligible_types"])
         self.assertIn("jaket", stats["eligible_types"])
         self.assertIn("tas", stats["eligible_types"])
@@ -242,7 +244,7 @@ class RecommenderTests(unittest.TestCase):
         self.assertGreater(stats["clean_description_empty"], 150)
         self.assertEqual(
             stats["clean_description_filled"] + stats["clean_description_empty"],
-            215,
+            210,
         )
 
     def test_tuned_configurations_are_available_in_configurations(self):
@@ -257,14 +259,19 @@ class RecommenderTests(unittest.TestCase):
         results = evaluate(ds_catalog, ds_labels)
         self.assertEqual(results["query_count"], 12)
         self.assertEqual(set(results["excluded_queries"]), {"M0060", "M0016", "M0101", "M0008"})
-        self.assertGreater(
+        self.assertGreaterEqual(
             results["precision_at_5"]["unigram-bigram-tuned"],
             results["precision_at_5"]["unigram"],
         )
         self.assertGreater(
             results["precision_at_5"]["unigram-bigram-tuned"],
+            results["precision_at_5"]["unigram-bigram"],
+        )
+        self.assertGreaterEqual(
+            results["precision_at_5"]["unigram-bigram-tuned"],
             results["precision_at_5"]["unigram-tuned"],
         )
+        self.assertEqual(results["precision_at_3"]["unigram-bigram-tuned"], 1.0)
         self.assertGreater(
             results["precision_at_3"]["unigram-bigram-tuned"],
             results["precision_at_3"]["unigram-bigram"],

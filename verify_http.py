@@ -24,7 +24,7 @@ def verify(base_url):
     prefix = "/v1/recommendations/"
     for product_id, limit, expected_count, exact in (
         ("M0008", 5, 0, []),
-        ("M0060", 5, 4, None),
+        ("M0060", 5, 3, None),
         ("M0001", 5, 5, None),
         ("M0024", 5, 5, None),
         ("M0149", 5, 5, None),
@@ -38,6 +38,8 @@ def verify(base_url):
 
         check(f"{prefix}{product_id}?limit={limit}", HTTPStatus.OK, matches)
     check(prefix + "UNKNOWN", HTTPStatus.NOT_FOUND,
+          lambda body: body.get("detail") == "PRODUCT_NOT_FOUND")
+    check(prefix + "M0109", HTTPStatus.NOT_FOUND,
           lambda body: body.get("detail") == "PRODUCT_NOT_FOUND")
     check(prefix + "M0024?limit=6", HTTPStatus.UNPROCESSABLE_ENTITY,
           lambda body: any(item.get("loc") == ["query", "limit"] for item in body.get("detail", [])))

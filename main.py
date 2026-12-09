@@ -65,11 +65,12 @@ app = FastAPI(
     title="Kubik Society Recommendations",
     description=(
         "REST API rekomendasi produk serupa Kubik Society (Capstone Asah 2026 A26-CS077). "
-        "Menggunakan katalog master DS terbaru (215 produk, ID M0001–M0215: 181 produk aktif Shopee + 34 historis TikTok) "
+        "Menggunakan katalog master DS terbaru (210 produk unik, ID stabil M0001–M0215 tanpa 5 duplikat pensiun: "
+        "178 produk aktif Shopee + 32 historis TikTok, 44 kolom) "
         "dengan praolah boilerplate & atribut faktual (material, warna, motif), TF-IDF + tuning, cosine similarity, "
         "dan penyaringan jenis produk."
     ),
-    version="0.4.0",
+    version="0.4.1",
     lifespan=lifespan,
 )
 
@@ -121,8 +122,8 @@ def recommendations(
                     "summary": "Mini Kanvas Slingbag Cream (5 saran tas)",
                     "value": "M0149",
                 },
-                "ds_parfum_4_saran": {
-                    "summary": "Eau De Parfum 50ML (4 saran parfum)",
+                "ds_parfum_3_saran": {
+                    "summary": "Eau De Parfum 50ML (3 saran parfum)",
                     "value": "M0060",
                 },
                 "ds_buku_kosong": {
