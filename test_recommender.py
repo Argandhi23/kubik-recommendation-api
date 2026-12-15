@@ -182,10 +182,12 @@ class RecommenderTests(unittest.TestCase):
 
     def test_load_catalog_supports_ds_master_csv_and_refines_lainnya(self):
         ds_catalog = load_catalog(ROOT / "kubik_society_catalog.csv")
-        self.assertEqual(len(ds_catalog), 210)
+        self.assertEqual(len(ds_catalog), 218)
         by_id = {row["product_id"]: row for row in ds_catalog}
         for retired_id in ("M0104", "M0109", "M0148", "M0172", "M0213"):
             self.assertNotIn(retired_id, by_id)
+        for new_id in ("M0216", "M0217", "M0218", "M0219", "M0220", "M0221", "M0222", "M0223"):
+            self.assertIn(new_id, by_id)
 
         self.assertEqual(by_id["M0002"]["description_clean"], "")
         self.assertIn("Cotton Flanel Combination Leather", by_id["M0001"]["description_clean"])
@@ -235,7 +237,7 @@ class RecommenderTests(unittest.TestCase):
     def test_analyze_catalog_reports_class_distribution_and_description_coverage(self):
         ds_catalog = load_catalog(ROOT / "kubik_society_catalog.csv")
         stats = analyze_catalog(ds_catalog)
-        self.assertEqual(stats["total_products"], 210)
+        self.assertEqual(stats["total_products"], 218)
         self.assertIn("kemeja flanel", stats["eligible_types"])
         self.assertIn("jaket", stats["eligible_types"])
         self.assertIn("tas", stats["eligible_types"])
@@ -244,7 +246,7 @@ class RecommenderTests(unittest.TestCase):
         self.assertGreater(stats["clean_description_empty"], 150)
         self.assertEqual(
             stats["clean_description_filled"] + stats["clean_description_empty"],
-            210,
+            218,
         )
 
     def test_tuned_configurations_are_available_in_configurations(self):

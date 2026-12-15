@@ -65,12 +65,12 @@ app = FastAPI(
     title="Kubik Society Recommendations",
     description=(
         "REST API rekomendasi produk serupa Kubik Society (Capstone Asah 2026 A26-CS077). "
-        "Menggunakan katalog master DS terbaru (210 produk unik, ID stabil M0001–M0215 tanpa 5 duplikat pensiun: "
-        "178 produk aktif Shopee + 32 historis TikTok, 44 kolom) "
+        "Menggunakan katalog master DS terbaru (218 produk unik, ID stabil M0001–M0223 tanpa 5 duplikat pensiun: "
+        "186 produk Shopee live + 32 historis TikTok, 44 kolom) "
         "dengan praolah boilerplate & atribut faktual (material, warna, motif), TF-IDF + tuning, cosine similarity, "
         "dan penyaringan jenis produk."
     ),
-    version="0.4.1",
+    version="0.4.2",
     lifespan=lifespan,
 )
 

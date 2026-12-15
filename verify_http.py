@@ -28,6 +28,8 @@ def verify(base_url):
         ("M0001", 5, 5, None),
         ("M0024", 5, 5, None),
         ("M0149", 5, 5, None),
+        ("M0216", 5, 5, None),
+        ("M0223", 5, 5, None),
         ("M0024", 2, 2, None),
     ):
         def matches(body, expected_id=product_id, count=expected_count, exact_ids=exact):
