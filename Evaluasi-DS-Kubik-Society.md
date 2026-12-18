@@ -12,25 +12,26 @@ Dari hasil pemeriksaan otomatis (`python recommender.py --catalog kubik_society_
 - **Jumlah jenis produk (`product_type`):** `26` jenis produk (terstandarisasi penuh, `0` kategori `Lainnya`).
 - **Rasio ketidakseimbangan kelas (*imbalance ratio*):** **`67,0 : 1`** (`kemeja flanel`: 67 produk vs 13 kategori spesifik berisi 1 produk).
 - **Kelengkapan atribut & deskripsi bersih:**
-  - `description_clean` (dari `basic_info` setelah pembuangan boilerplate toko): **`18 / 210` (8,6%)** terisi, **`192 / 210` (91,4%)** kosong — memperkuat kebutuhan bisnis fitur Generator Draf Deskripsi Gemini di admin.
-  - Atribut faktual terekstrak (tanpa fabrikasi): `color` **`170 / 210` (81,0%)**, `variation_options` **`149 / 210` (71,0%)**, `pattern` **`109 / 210` (51,9%)**, `material` **`107 / 210` (51,0%)**.
+  - `description_clean` (dari `basic_info` setelah pembuangan boilerplate toko): **`18 / 218` (8,3%)** terisi, **`200 / 218` (91,7%)** kosong — memperkuat kebutuhan bisnis fitur Generator Draf Deskripsi Gemini di admin.
+  - Atribut faktual terekstrak (tanpa fabrikasi): `color` **`176 / 218` (80,7%)**, `variation_options` **`157 / 218` (72,0%)**, `pattern` **`115 / 218` (52,8%)**, `material` **`115 / 218` (52,8%)**.
 
 | Kelompok | Jenis produk (`product_type`) | Jumlah produk | Kandidat sejenis | Perlakuan pada evaluasi |
 | --- | --- | ---: | ---: | --- |
-| **Memenuhi syarat (≥ 5 kandidat)** | `kemeja flanel` | 62 | 61 | Masuk rata-rata utama Precision@5 |
-| | `t-shirt` | 48 | 47 | Masuk rata-rata utama Precision@5 |
+| **Memenuhi syarat (≥ 5 kandidat)** | `kemeja flanel` | 67 | 66 | Masuk rata-rata utama Precision@5 |
+| | `t-shirt` | 49 | 48 | Masuk rata-rata utama Precision@5 |
 | | `celana` | 20 | 19 | Masuk rata-rata utama Precision@5 |
 | | `kemeja stripe` | 17 | 16 | Masuk rata-rata utama Precision@5 |
-| | `jaket` | 13 | 12 | Masuk rata-rata utama Precision@5 |
+| | `jaket` | 14 | 13 | Masuk rata-rata utama Precision@5 |
 | | `tas` | 8 | 7 | Masuk rata-rata utama Precision@5 |
-| | `topi`, `kemeja` | 6 | 5 | Masuk rata-rata utama Precision@5 |
+| | `topi` | 7 | 6 | Masuk rata-rata utama Precision@5 |
+| | `kemeja` | 6 | 5 | Masuk rata-rata utama Precision@5 |
 | **Kategori kecil (< 5 kandidat)** | `gantungan kunci` | 5 | 4 | Dilaporkan terpisah |
 | | `kacamata`, `parfum` | 4 | 3 | Dilaporkan terpisah |
 | | `hoodie`, `asbak` | 2 | 1 | Dilaporkan terpisah |
 | | `kemasan`, `buku`, `polo shirt`, `cardigan knitwear`, `pin`, `fullset`, `gamis`, `bandana`, `jam tangan`, `ikat pinggang`, `lanyard`, `korek api`, `stiker` | 1 | 0 | Dilaporkan terpisah |
 
 **Penanganan ketidakseimbangan kelas:**
-1. Penyaringan kandidat berbasis `product_type` agar kelas mayoritas (`kemeja flanel` 62, `t-shirt` 48) tidak mendominasi kelas kecil dan mencegah rekomendasi lintas jenis.
+1. Penyaringan kandidat berbasis `product_type` agar kelas mayoritas (`kemeja flanel` 67, `t-shirt` 49) tidak mendominasi kelas kecil dan mencegah rekomendasi lintas jenis.
 2. Evaluasi memisahkan kueri kategori kecil (`< 5` kandidat sejenis) dari rata-rata utama Precision@5 sesuai *Rencana Pengujian* Project Plan agar metrik tidak bias turun secara artifisial.
 
 ---
@@ -59,12 +60,12 @@ Seluruh 16 kueri pada [relevance.ds.pilot.json](relevance.ds.pilot.json) (12 kue
 | `M0018` | Reguler Tshirt 20s Chaos Black | `t-shirt` | 1,00 | 1,00 | 1,00 | 1,00 |
 | `M0085` | Tshirt New Article 2024 Hand Eyes Star Black | `t-shirt` | 1,00 | 1,00 | 1,00 | 1,00 |
 | `M0092` | Reguler Tshirt 24s Skull Blue Benhur | `t-shirt` | 1,00 | 1,00 | 1,00 | 1,00 |
-| `M0004` | Flanel Veterano Semi Boxy Fit Worldwide Black White | `kemeja flanel` | 1,00 | 1,00 | 1,00 | 1,00 |
-| `M0024` | Flanel Veterano Semi Boxy Fit Shadow Plaid | `kemeja flanel` | 1,00 | 1,00 | 1,00 | 1,00 |
+| `M0004` | Flanel Veterano Semi Boxy Fit Worldwide Black White | `kemeja flanel` | 1,00 | 1,00 | 0,80 | 1,00 |
+| `M0024` | Flanel Veterano Semi Boxy Fit Shadow Plaid | `kemeja flanel` | 0,80 | 1,00 | 1,00 | 1,00 |
 | `M0039` | Flanel Veterano Dark Green Tebal Halus | `kemeja flanel` | 1,00 | 1,00 | 1,00 | 1,00 |
 | `M0149` | Mini Kanvas Slingbag Cream | `tas` | 0,80 | 0,80 | 0,80 | 0,80 |
 | `M0098` | Beanie Heat Black *(maks. 3 beanie sejenis)* | `topi` | 0,60 | 0,60 | 0,60 | 0,60 |
-| **Rata-rata** | — | — | **0,9333** | **0,9167** | **0,9333** | **0,9333** |
+| **Rata-rata** | — | — | **0,9167** | **0,9167** | **0,9167** | **0,9333** |
 
 ### Laporan Terpisah Kueri Kategori Kecil (kandidat sejenis < 5, n = 4)
 

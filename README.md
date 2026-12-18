@@ -7,11 +7,11 @@ Capstone Asah 2026 · Tim **A26-CS077** · **Faqih Rafasha Argandhi** (`ae284b6y
 Kubik Society (UMKM fashion/clothing) membangun website mandiri untuk mengurangi ketergantungan pada marketplace yang memiliki potongan komisi tinggi (misalnya produk Rp290.000 menghasilkan sekitar Rp240.000 bersih). Layanan AI ini menyelesaikan dua masalah utama:
 
 1. **Rekomendasi Produk Serupa (FastAPI + TF-IDF + Cosine Similarity):** membantu pengunjung di halaman detail produk menemukan hingga 5 produk sejenis yang paling relevan secara otomatis tanpa memaksakan rekomendasi lintas jenis barang.
-2. **Generator Draf Deskripsi Produk (Gemini API lewat backend):** membantu admin membuat draf deskripsi produk secara cepat dan dapat disunting sebelum terbit. Berdasarkan audit katalog terbaru (`210` produk), **192 dari 210 produk (91,4%) belum memiliki deskripsi asli bebas boilerplate** dari ekspor Shopee `basic_info`.
+2. **Generator Draf Deskripsi Produk (Gemini API lewat backend):** membantu admin membuat draf deskripsi produk secara cepat dan dapat disunting sebelum terbit. Berdasarkan audit katalog terbaru (`218` produk), **200 dari 218 produk (91,7%) belum memiliki deskripsi asli bebas boilerplate** dari ekspor Shopee `basic_info`.
 
 ## Sumber Data, API, dan Library
 
-- **Dataset Master Katalog DS (utama, `v0.4.1`):** `kubik_society_catalog.csv` (`210` produk unik, ID stabil `M0001`–`M0215` tanpa 5 listing duplikat pensiun `M0104, M0109, M0148, M0172, M0213`, `26` kategori, `0` `Lainnya`, `44` kolom termasuk `variation_option_1..7`, `material`, `color`, `pattern`, `price`, `price_source`, `stock`, `stock_source`) hasil penggabungan ekspor aktif Shopee terbaru owner (`178` aktif + `3` alias = `181`), `basic_info` Shopee (`31` deskripsi awal), dan ekspor TikTok Shop (`107` aktif + `3` alias = `110`; `75` pasangan lintas platform, `103` Shopee saja, `32` TikTok historis).
+- **Dataset Master Katalog DS (utama, `v0.4.2`):** `kubik_society_catalog.csv` (`218` produk unik, ID stabil `M0001`–`M0223` tanpa 5 listing duplikat pensiun `M0104, M0109, M0148, M0172, M0213`, `26` kategori, `0` `Lainnya`, `44` kolom termasuk `variation_option_1..7`, `material`, `color`, `pattern`, `price`, `price_source`, `stock`, `stock_source`) hasil penggabungan sinkronisasi toko Shopee live (`186` berfoto dengan harga live `shopee_live`, termasuk 8 produk baru `M0216`–`M0223`), `basic_info` Shopee (`31` deskripsi awal), dan ekspor TikTok Shop (`107` aktif + `3` alias = `110`; `75` pasangan lintas platform, `111` Shopee saja, `32` TikTok historis).
 - **Dataset Pendukung / Pengujian:**
   - `catalog.demo.csv` & `relevance.demo.json`: 8 produk sintetis (`DEMO-*`) untuk uji unit.
   - `relevance.ds.pilot.json`: draf label relevansi pilot (16 kueri: 12 kueri utama + 4 kueri kategori kecil) untuk evaluasi model.
@@ -58,25 +58,29 @@ Seluruh pemrosesan diterapkan di [recommender.py](recommender.py):
 2. **Pembuangan boilerplate toko (`strip_boilerplate`)**: menghapus teks berulang marketplace yang merusak bobot TF-IDF (*Welcome to Clothing Company*, blok *Catatan retur/garansi/video unboxing*, *SIZE EURO*, *Free stiker*, *Happy shoping*, dll.) sambil mempertahankan spesifikasi produk faktual (bahan, kancing/zipper, dimensi, UV400).
 3. **Pemisahan kategori campuran (`refine_product_type`)**: memecah kategori `Lainnya` dari CSV awal menjadi jenis produk spesifik (`parfum`, `hoodie`, `topi`, `tas`, `knitwear`, `aksesoris`, `t-shirt`) agar parfum tidak direkomendasikan hoodie/tas.
 4. **Praolah teks bilingual (`preprocess_text`)**: *casefolding*, penghapusan nama brand berulang & tanda baca, normalisasi typo/sinonim Indonesia–Inggris (`vetrano`→`veterano`, `worlwide`→`worldwide`, `leoparf`→`leopard`, `coffe`→`coffee`, `mocca`→`mocha`, `coklat`→`cokelat`, `brawjiaya`→`brawijaya`, `tshirt`→`kaos`, `salur`/`strip`/`garis`→`stripe`, `black`→`hitam`, `green`→`hijau`, `white`→`putih`, dll.), serta penghapusan stopword dengan fallback aman.
-5. **Penanganan ketidakseimbangan kelas (`62:1`)**: katalog terbaru (`210` produk) didominasi `kemeja flanel` (62) dan `t-shirt` (48), sedangkan kelas kecil seperti `gantungan kunci` (5), `kacamata`/`parfum` (4), `hoodie`/`asbak` (2), dan 13 kategori unik (1 produk) memiliki kandidat terbatas. Model menyaring kandidat hanya dalam `product_type` yang sama agar kelas mayoritas tidak mendominasi, dan evaluasi memisahkan kategori dengan `< 5` kandidat dari rata-rata utama Precision@5.
+5. **Penanganan ketidakseimbangan kelas (`67:1`)**: katalog terbaru (`218` produk) didominasi `kemeja flanel` (67) dan `t-shirt` (49), sedangkan kelas kecil seperti `gantungan kunci` (5), `kacamata`/`parfum` (4), `hoodie`/`asbak` (2), dan 13 kategori unik (1 produk) memiliki kandidat terbatas. Model menyaring kandidat hanya dalam `product_type` yang sama agar kelas mayoritas tidak mendominasi, dan evaluasi memisahkan kategori dengan `< 5` kandidat dari rata-rata utama Precision@5.
 
 ## Perbandingan Model, Tuning, & Alasan Pemilihan
 
-Evaluasi menggunakan `holdout` (seluruh kueri uji dikeluarkan saat `fit()` TF-IDF untuk mencegah *data leakage*) dengan metrik utama **Precision@5** (penyebut tetap 5 pada kueri dengan ≥ 5 kandidat sejenis) dan metrik urutan teratas **Precision@3**. Rincian lengkap ada di [Evaluasi-DS-Kubik-Society.md](Evaluasi-DS-Kubik-Society.md).
+Evaluasi menggunakan `holdout` (seluruh 16 kueri uji dikeluarkan saat `fit()` TF-IDF sehingga latih pada `202` produk untuk mencegah *data leakage*) dengan metrik utama **Precision@5** (penyebut tetap 5 pada kueri dengan ≥ 5 kandidat sejenis) dan metrik urutan teratas **Precision@3**. Rincian lengkap ada di [Evaluasi-DS-Kubik-Society.md](Evaluasi-DS-Kubik-Society.md).
 
-### Hasil Evaluasi pada Katalog Terbaru (`210` produk, 12 kueri utama across 7 kategori besar + 4 kueri kategori kecil terpisah)
+### Hasil Evaluasi pada Katalog Terbaru (`218` produk, 12 kueri utama across 7 kategori besar + 4 kueri kategori kecil terpisah)
 
 | Konfigurasi | Detail Parameter | Precision@5 (Utama, n=12) | Precision@3 (Top-3) |
 | --- | --- | ---: | ---: |
-| `unigram` | `(1, 1)`, `sublinear_tf=False`, `name_weight=1` | `0,9333` | `0,9444` |
+| `unigram` | `(1, 1)`, `sublinear_tf=False`, `name_weight=1` | `0,9167` | `0,9444` |
 | `unigram-bigram` | `(1, 2)`, `sublinear_tf=False`, `name_weight=1` | `0,9167` | `0,9722` |
-| `unigram-tuned` | `(1, 1)`, `sublinear_tf=True`, `name_weight=2` | `0,9333` | `1,0000` |
+| `unigram-tuned` | `(1, 1)`, `sublinear_tf=True`, `name_weight=2` | `0,9167` | `1,0000` |
 | **`unigram-bigram-tuned`** *(Terpilih)* | **`(1, 2)`, `sublinear_tf=True`, `name_weight=2`** | **`0,9333`** | **`1,0000`** |
 
 - **Laporan terpisah 4 kueri kategori kecil (`< 5` kandidat):** `M0060` Parfum (`3/3`), `M0016` Kacamata (`3/3`), `M0101` Hoodie (`1/1`), `M0008` Buku (`0/0`) — seluruh konfigurasi meraih kecocokan penuh sesuai kandidat tersedia.
 - **Alasan pemilihan `unigram-bigram-tuned`:**
-  1. Meraih **Precision@5 tertinggi (`0,9333`)** sekaligus **Precision@3 sempurna `1,0000`** (36/36 posisi Top-3 relevan) berkat atribut faktual (`material`, `color`, `pattern`), normalisasi frasa/majemuk (`t-shirt`→`kaos`, `grow up`→`growup`, `redblack`→`merah hitam`), penghapusan 5 duplikat tanpa menggeser ID, dan 0 kategori `Lainnya`.
-  2. Bigram + `sublinear_tf=True` + `name_weight=2` lebih presisi membedakan sub-jenis produk (`Wabash Zipper` `M0049` `1,00` vs `0,80` pada `unigram-tuned`, `Mini Kanvas Slingbag`, dan `Semi Boxy Fit`).
+  1. Meraih **Precision@5 tertinggi tunggal (`0,9333`)** sekaligus **Precision@3 sempurna `1,0000`** (36/36 posisi Top-3 relevan) berkat atribut faktual (`material`, `color`, `pattern`), normalisasi frasa/majemuk (`t-shirt`→`kaos`, `grow up`→`growup`, `redblack`→`merah hitam`), penghapusan 5 duplikat tanpa menggeser ID, dan 0 kategori `Lainnya`.
+  2. Bigram + `sublinear_tf=True` + `name_weight=2` lebih presisi membedakan sub-jenis produk (`Wabash Zipper` `M0049` `1,00` vs `0,80` pada `unigram-tuned`, `M0004` `1,00` vs `0,80` pada `unigram-tuned`, serta `M0024` `1,00` vs `0,80` pada `unigram`).
+
+## Artefak Model AI (Google Drive)
+
+Model TF-IDF `unigram-bigram-tuned` (`kubik_tfidf_recommender_v0.4.2.pkl`, `218` produk) juga diekspor terpisah dari berkas ZIP kode sumber (sesuai panduan Asah 2026) ke Google Drive tim dengan izin akses unduh bagi `capstone@student.devacademy.id` (tautan Google Drive dicantumkan pada Dokumen Project Brief & README utama tim). Selain mengunduh artefak `.pkl`, model dapat langsung dilatih ulang secara deterministik dari `kubik_society_catalog.csv` dalam < 1 detik saat layanan `uvicorn main:app` dijalankan.
 
 ## Kontrak REST API (untuk Integrasi Laravel)
 
@@ -89,13 +93,13 @@ Evaluasi menggunakan `holdout` (seluruh kueri uji dikeluarkan saat `fit()` TF-ID
 | `limit` di luar rentang atau bukan integer | `422` dengan detail validasi FastAPI. |
 
 Catatan integrasi Laravel & Frontend (kontrak tertulis final di `../kubik-society/docs/API_CONTRACT.md`):
-- Gunakan kolom **`product_code`** pada tabel `products` Laravel untuk menyimpan **`product_id_internal` (`M0001`–`M0215`)** sebagai kunci sinkronisasi ke FastAPI.
+- Gunakan kolom **`product_code`** pada tabel `products` Laravel untuk menyimpan **`product_id_internal` (`M0001`–`M0223`)** sebagai kunci sinkronisasi ke FastAPI.
 - Endpoint proxy Laravel: **`GET /api/v1/products/{product}/recommendations?limit=5`** (menerima `id`, `product_code`, atau `slug`) dengan timeout singkat (`4` detik), cache daftar ID rekomendasi, *hydrate* detail produk aktif dari database sesuai urutan FastAPI, serta fallback kategori sejenis saat FastAPI *cold-start*/timeout/error/`404`.
 - Frontend (`ProductDetail.tsx`) memanggil endpoint proxy Laravel tersebut dan **menyembunyikan section Produk Serupa** saat hasil akhir `[]` (mis. `M0008` Buku).
 
 ## Halaman Uji Offline
 
-Buka `Uji-Rekomendasi-Kubik-Society.html` langsung di browser untuk meninjau rekomendasi seluruh 210 produk katalog terbaru secara offline. Bangun ulang setelah perubahan dengan:
+Buka `Uji-Rekomendasi-Kubik-Society.html` langsung di browser untuk meninjau rekomendasi seluruh 218 produk katalog terbaru secara offline. Bangun ulang setelah perubahan dengan:
 
 ```powershell
 .\.venv\Scripts\python.exe -B build_preview.py
