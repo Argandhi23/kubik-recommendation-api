@@ -48,7 +48,7 @@ li { line-height: 1.45; padding: 8px 0; }
 <main>
   <header>
     <h1>Uji Rekomendasi Produk</h1>
-    <p>Kubik Society · Hasil mesin rekomendasi Python (unigram-bigram-tuned) pada katalog master DS terbaru (210 produk unik, ID stabil M0001–M0215 tanpa 5 duplikat pensiun). Halaman uji ini berjalan offline.</p>
+    <p>Kubik Society · Hasil mesin rekomendasi Python (unigram-bigram-tuned) pada katalog master DS terbaru (218 produk unik, ID stabil M0001–M0223 tanpa 5 duplikat pensiun). Halaman uji ini berjalan offline.</p>
   </header>
   <section>
     <label for="product">Pilih produk</label>

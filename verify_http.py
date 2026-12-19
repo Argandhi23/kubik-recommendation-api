@@ -2,17 +2,29 @@ import argparse
 from http import HTTPStatus
 import json
 from urllib.error import HTTPError
+from urllib.parse import urlparse
 from urllib.request import urlopen
 
 
-def verify(base_url):
+def verify(base_url, timeout=45):
+    parsed = urlparse(base_url)
+    if parsed.scheme not in ("http", "https") or not parsed.netloc:
+        raise ValueError(f"Invalid --base-url (must be http/https): {base_url!r}")
+
+    def decode_json_safe(raw_bytes):
+        text = raw_bytes.decode("utf-8", errors="replace")
+        try:
+            return json.loads(text)
+        except json.JSONDecodeError:
+            return {"raw": text[:200]}
+
     def request(path):
         try:
-            with urlopen(base_url + path, timeout=15) as response:
-                return response.status, json.load(response)
+            with urlopen(base_url + path, timeout=timeout) as response:
+                return response.status, decode_json_safe(response.read())
         except HTTPError as error:
             with error:
-                return error.code, json.load(error)
+                return error.code, decode_json_safe(error.read())
 
     def check(path, expected_status, check_body):
         status, body = request(path)
@@ -39,10 +51,13 @@ def verify(base_url):
                     and expected_id not in ids and (exact_ids is None or ids == exact_ids))
 
         check(f"{prefix}{product_id}?limit={limit}", HTTPStatus.OK, matches)
-    check(prefix + "UNKNOWN", HTTPStatus.NOT_FOUND,
-          lambda body: body.get("detail") == "PRODUCT_NOT_FOUND")
-    check(prefix + "M0109", HTTPStatus.NOT_FOUND,
-          lambda body: body.get("detail") == "PRODUCT_NOT_FOUND")
+
+    for missing_id in ("UNKNOWN", "M0104", "M0109", "M0148", "M0172", "M0213"):
+        check(prefix + missing_id, HTTPStatus.NOT_FOUND,
+              lambda body: body.get("detail") == "PRODUCT_NOT_FOUND")
+
+    check(prefix + "M0024?limit=0", HTTPStatus.UNPROCESSABLE_ENTITY,
+          lambda body: any(item.get("loc") == ["query", "limit"] for item in body.get("detail", [])))
     check(prefix + "M0024?limit=6", HTTPStatus.UNPROCESSABLE_ENTITY,
           lambda body: any(item.get("loc") == ["query", "limit"] for item in body.get("detail", [])))
 
@@ -50,5 +65,6 @@ def verify(base_url):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description="Uji API rekomendasi Kubik Society (katalog DS).")
     parser.add_argument("--base-url", default="http://127.0.0.1:8000")
+    parser.add_argument("--timeout", type=int, default=45)
     args = parser.parse_args()
-    verify(args.base_url.rstrip("/"))
+    verify(args.base_url.rstrip("/"), timeout=args.timeout)

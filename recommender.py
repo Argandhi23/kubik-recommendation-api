@@ -139,9 +139,9 @@ def refine_product_type(category, name):
         return "parfum"
     if "hoodie" in text:
         return "hoodie"
-    if any(word in text for word in ("beanie", "cap ", "topi")):
+    if any(word in text for word in ("beanie", "topi")) or re.search(r"\bcap\b", text):
         return "topi"
-    if any(word in text for word in ("slingbag", "shoulder bag", "tas", "bag")):
+    if any(word in text for word in ("slingbag", "shoulder bag", "tas")) or re.search(r"\bbag\b", text):
         return "tas"
     if any(word in text for word in ("cardigan", "knitwear")):
         return "knitwear"
@@ -295,16 +295,25 @@ class Recommender:
         )
         vectorizer.fit(training_documents)
         self.matrix = vectorizer.transform(documents)
+        similarity_matrix = cosine_similarity(self.matrix)
+        self._rankings = {}
+        for query_index, product_id in enumerate(self.ids):
+            scores = similarity_matrix[query_index]
+            query_type = self.product_types[query_index]
+            candidates = [
+                (identifier, round(float(score), 12))
+                for identifier, candidate_type, score in zip(self.ids, self.product_types, scores)
+                if identifier != product_id and candidate_type == query_type and score > 0
+            ]
+            candidates.sort(key=lambda item: (-item[1], item[0]))
+            self._rankings[product_id] = tuple(identifier for identifier, _ in candidates)
 
     def recommend(self, product_id, limit):
-        query_index = self.index[product_id]
-        scores = cosine_similarity(self.matrix[query_index], self.matrix)[0]
-        query_type = self.product_types[query_index]
-        candidates = [(identifier, score)
-                      for identifier, candidate_type, score in zip(self.ids, self.product_types, scores)
-                      if identifier != product_id and candidate_type == query_type and score > 0]
-        candidates.sort(key=lambda item: (-item[1], item[0]))
-        return [identifier for identifier, _ in candidates[:limit]]
+        if product_id not in self._rankings:
+            raise KeyError(product_id)
+        if limit <= 0:
+            return []
+        return list(self._rankings[product_id][:limit])
 
 
 def load_labels(path, catalog):
